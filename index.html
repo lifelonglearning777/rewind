@@ -153,6 +153,26 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
 .bitem .row a{font-size:12px;font-weight:700;padding:7px 12px;border-radius:10px;background:var(--teal);color:var(--navy);text-decoration:none}
 .bitem details summary{font-size:12px;color:var(--teal2);cursor:pointer}
 .hint{font-size:12px;color:var(--dim);line-height:1.6;text-align:left;width:100%}
+/* 毎日投稿の順・投稿リスト */
+#orderRow{flex-wrap:wrap}
+.ochips{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:2px}
+.opt > span{flex:1;min-width:0}
+.seg button{white-space:nowrap}
+.och{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:11px;background:rgba(11,18,34,.8);border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--dim2)}
+.och i{font-style:normal;font-family:var(--mono);font-size:11px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:rgba(148,163,184,.14);color:var(--dim2)}
+.och.on{color:var(--ink);border-color:rgba(20,184,166,.7)}
+.och.on i{background:var(--teal);color:var(--navy)}
+.olink{font-size:11px;color:var(--teal2);text-decoration:underline;padding:4px 0;margin-left:4px}
+#posLbl{color:var(--teal2);font-weight:700;font-size:12px}
+.pno{font-family:'Fredoka',var(--mono);font-weight:700;font-size:12px;letter-spacing:.04em;color:#0F172A;background:var(--teal2);border-radius:8px;padding:3px 7px;flex:none}
+.postbtn{width:100%;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:14px;background:rgba(148,163,184,.14);font-weight:700;font-size:15px}
+.postbtn small{font-size:12px;font-weight:700;color:var(--teal2)}
+.bitem.done{opacity:.5}
+.bitem .row span{word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}
+.bitem .row .ptg{flex:none;font-size:12px;font-weight:700;padding:7px 10px;border-radius:10px;background:rgba(148,163,184,.16);color:var(--dim)}
+.bitem .row .ptg.on{background:var(--teal);color:var(--navy)}
+.bitem .row .sub{display:block;font-weight:400;font-size:11px;color:var(--dim);margin-top:2px}
+.btn.dis{opacity:.45;pointer-events:none}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);opacity:0;z-index:30;background:#1E293B;border:1px solid var(--line);
   padding:12px 18px;border-radius:14px;font-size:13px;transition:.25s;pointer-events:none;max-width:90vw}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -255,17 +275,22 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
 
     <div class="card">
       <div class="step"><i>04</i><h2>書き出す</h2></div>
-      <div class="opt" style="border-top:0;padding-top:0"><span>続けて作る<small id="batchHint">英文集の次のセットへ順に進みます</small></span><div class="seg jpseg" id="segBatch"></div></div>
+      <div class="opt" id="flowRow" style="border-top:0;padding-top:0"><span>進め方<small id="flowHint"></small></span><div class="seg jpseg" id="segFlow"></div></div>
+      <div class="opt" id="orderRow"><span>型の順番<small>タップで入れる・外す</small></span><div class="ochips" id="ochips"></div></div>
+      <div class="opt" id="posRow"><span>次に作る動画<small id="posLbl"></small></span><div class="bgbtns"><button class="mini" id="posPrev" aria-label="前の動画">‹ 前</button><button class="mini" id="posNext" aria-label="次の動画">次 ›</button></div></div>
+      <div class="opt" id="batchRow"><span>続けて作る<small id="batchHint">英文集の次のセットへ順に進みます</small></span><div class="seg jpseg" id="segBatch"></div></div>
       <button class="export" id="exportBtn">
         <svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></svg>
         <span id="exportLbl">動画を書き出す</span>
       </button>
+      <button class="postbtn" id="postBtn">投稿リスト<small id="postCnt"></small></button>
       <div class="gap"></div>
       <label class="f" for="listUrl">英文リストのページのアドレス（なくてもよい）</label>
-      <input class="in" id="listUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="例）https://○○.github.io/rewind-list.html">
+      <input class="in" id="listUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://lifelonglearning777.github.io/rewind-list/">
       <div class="note"><p>入れておくと、YouTubeの説明文に「全部の英文はこちら」とそのセットへのリンクが入ります。英文集のセットを使った動画だけに入ります。</p></div>
       <div class="note">
         <p>動画は再生しながら録画します。終わるまでこの画面のままにしてください。続けて作るときは、1本ごとに約40秒かかります。</p>
+        <p>書き出した動画のYouTube用の文は「投稿リスト」に残ります。番号は投稿する順です。動画と文はzipにまとめて保存できます。</p>
         <p>読み上げ音声は動画に入りません。声はマイクで録るか、CapCutなどで後から入れてください。</p>
       </div>
     </div>
@@ -293,6 +318,7 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
         <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         保存
       </a>
+      <a class="btn dis" id="zipBtn" download>zip</a>
       <button class="btn" id="shareBtn" style="display:none">
         <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4l4 4M6 11v8.5h12V11" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         共有
@@ -306,12 +332,23 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
 <div class="ov" id="batOv">
   <div class="box wide scroll">
     <div class="phead"><h3 id="batHead">できました</h3><button class="xbtn" id="batClose" aria-label="閉じる"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+    <a class="btn pri dis" id="batZip" download>zipを作っています…</a>
     <div class="btns">
-      <button class="btn pri" id="batShare" style="display:none">まとめて共有</button>
-      <button class="btn" id="batSaveAll">全部保存</button>
+      <button class="btn" id="batShare" style="display:none">動画をまとめて共有</button>
+      <button class="btn" id="batSaveAll">動画を全部保存</button>
     </div>
     <p class="hint" id="batNote"></p>
     <div class="blist" id="batList"></div>
+  </div>
+</div>
+
+<div class="ov" id="postOv">
+  <div class="box wide scroll">
+    <div class="phead"><h3>投稿リスト</h3><button class="xbtn" id="postClose" aria-label="閉じる"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+    <p class="hint" id="postSum"></p>
+    <div class="seg jpseg" id="segPost"></div>
+    <div class="blist" id="postList"></div>
+    <a class="btn" id="postTxt" download>表示している文を保存（.txt）</a>
   </div>
 </div>
 
@@ -2057,11 +2094,18 @@ var SAMPLE=[
   '{We} [visited] Obihiro last summer. | 私たちはこの前の夏、帯広を訪れました。 | {わたしたちは} / [訪れました] / 帯広を / この前の夏',
   '{This book} [is] _interesting_ to me. | この本は私にとっておもしろいです。'
 ].join('\n');
-var S={tpl:'jp2en',title:'',text:SAMPLE,hook:'',outro:'',think:3,show:3,wtitle:'',wtext:'',whook:'',woutro:'',wthink:2,wshow:2,wdir:'en2jp',widx:null,enf:'roundI',enfOk:0,color:'teal',cube:28,bg:'space',pg:'中1',pn:5,bgm:true,se:true,mic:false,tts:false,res:1080,batch:1,pidx:null,lvl:true,listUrl:''};
+var S={tpl:'jp2en',title:'',text:SAMPLE,hook:'',outro:'',think:3,show:3,wtitle:'',wtext:'',whook:'',woutro:'',wthink:2,wshow:2,wdir:'en2jp',widx:null,enf:'roundI',enfOk:0,color:'teal',cube:28,bg:'space',pg:'中1',pn:5,bgm:true,se:true,mic:false,tts:false,res:1080,batch:1,flow:'daily',order:['fill','order','jp2en'],pidx:null,lvl:true,listUrl:'https://lifelonglearning777.github.io/rewind-list/'};
 try{ var saved=JSON.parse(localStorage.getItem(KEY)||'null'); if(saved) for(var k in S) if(k in saved) S[k]=saved[k]; }catch(e){}
+if(!S.listUrl) S.listUrl='https://lifelonglearning777.github.io/rewind-list/';
 if(typeof S.cube!=='number'||!(S.cube>=0&&S.cube<QUBE_IMGS.length)) S.cube=28;
 if(!E.COL[S.color]) S.color='teal';
 if(!E.TPL[S.tpl]) S.tpl='jp2en';
+// 毎日投稿の順（型の順番）。おすすめは 穴うめ → 並べかえ → 瞬間英作文
+var ORDER_DEF=['fill','order','jp2en'], ORDER_ALL=['fill','order','jp2en','en2jp'];
+if(!Array.isArray(S.order)) S.order=ORDER_DEF.slice();
+S.order=S.order.filter(function(k,i,a){ return ORDER_ALL.indexOf(k)>=0&&a.indexOf(k)===i; });
+if(!S.order.length) S.order=ORDER_DEF.slice();
+if(S.flow!=='daily'&&S.flow!=='same') S.flow='daily';
 // 英語の書体は「まるい＋I」を基本にする（前に保存した設定があっても一度だけ切り替える）
 if(!S.enfOk){ S.enf='roundI'; S.enfOk=1; }
 var WCODE={'疑問詞':'疑問詞','助動詞':'助動詞','よく使う動詞':'動詞'};
@@ -2115,6 +2159,7 @@ seg('segFont','enf',['round','roundI','clear'],['まるい','まるい＋I','は
 seg('segRes','res',[1080,720],['1080p','720p']);
 seg('segBg','bg',['space','anim','own'],['宇宙','動く','自分の画像'],'jp');
 seg('segBatch','batch',[1,3,5,10],['1本','3本','5本','10本'],'jp');
+seg('segFlow','flow',['daily','same'],['毎日用','同じ型'],'jp');
 
 // ---------- character / colors ----------
 var cubeWrap=$('cubes');
@@ -2173,7 +2218,8 @@ function modeUI(){
 function syncUI(){
   modeUI();
   Array.prototype.forEach.call(tplWrap.children,function(b){ b.classList.toggle('on',b.dataset.k===S.tpl); });
-  [['segThink',ISW()?'wthink':'think'],['segShow',ISW()?'wshow':'show'],['segDir','wdir'],['segFont','enf'],['segRes','res'],['segBg','bg'],['segBatch','batch']].forEach(function(p){
+  paintFlow();
+  [['segThink',ISW()?'wthink':'think'],['segShow',ISW()?'wshow':'show'],['segDir','wdir'],['segFont','enf'],['segRes','res'],['segBg','bg'],['segBatch','batch'],['segFlow','flow']].forEach(function(p){
     if(p[0]==='segBatch') paintBatch();
     Array.prototype.forEach.call($(p[0]).children,function(b){ b.classList.toggle('on',String(S[p[1]])===b.dataset.v); });
   });
@@ -2477,8 +2523,8 @@ function onRecStop(){
   var blob=new Blob(chunks,{type:type.split(';')[0]}); chunks=[];
   var ext=/mp4/.test(type)?'mp4':'webm';
   var d=new Date(), stamp=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes());
-  var name='rewind_'+fileBase()+'_'+stamp+'.'+ext;
-  if(done) done({blob:blob,type:type,ext:ext,name:name,res:res,total:total,yt:yt,title:curTitle().replace(/[\u200b\u200c]/g,'')});
+  var post=recordPost(yt), name=post?post.file+'.'+ext:'rewind_'+fileBase()+'_'+stamp+'.'+ext;
+  if(done) done({blob:blob,type:type,ext:ext,name:name,res:res,total:total,yt:yt,post:post,title:curTitle().replace(/[\u200b\u200c]/g,'')});
 }
 function showResult(r){
   if(lastUrl) URL.revokeObjectURL(lastUrl);
@@ -2489,7 +2535,9 @@ function showResult(r){
   var canShare=file&&navigator.canShare&&navigator.canShare({files:[file]});
   $('shareBtn').style.display=canShare?'':'none';
   $('shareBtn').onclick=function(){ navigator.share({files:[file],title:r.name}).catch(function(){}); };
+  if(r.post) $('resMeta').textContent='#'+pad3(r.post.no)+' · '+$('resMeta').textContent;
   ytFields($('ytBox'),r.yt);
+  prepZip($('zipBtn'),[r],(r.post?r.post.file:fileBase())+'.zip','zip（動画＋文）');
   $('resOv').classList.add('show');
 }
 function pad(n){ return (n<10?'0':'')+n; }
@@ -2517,22 +2565,28 @@ function applySet(i){
 function paintBatch(){
   var n=S.batch||1, lbl=n>1?n+'本を続けて書き出す':'動画を書き出す', hint='英文集の次のセットへ順に進みます';
   if(ISW()) hint='単語セットの次のセットへ順に進みます';
-  if(n>1&&ISW()){ var ws=nextSets(n); if(!ws.length) hint='単語セットを選ぶと使えます'; else { hint=WORDS[ws[0]].code+(ws.length>1?' 〜 '+WORDS[ws[ws.length-1]].code:'')+'（'+ws.length+'本）'; if(ws.length<n) lbl=ws.length+'本を続けて書き出す'; } }
+  if(n>1&&isDaily()){ var q=dailyQueue(n); if(!q.length) hint='英文集からセットを選ぶと使えます'; else { hint=posName(q[0])+(q.length>1?' 〜 '+posName(q[q.length-1]):'')+'（'+q.length+'本）'; if(q.length<n) lbl=q.length+'本を続けて書き出す'; } }
+  else if(n>1&&ISW()){ var ws=nextSets(n); if(!ws.length) hint='単語セットを選ぶと使えます'; else { hint=WORDS[ws[0]].code+(ws.length>1?' 〜 '+WORDS[ws[ws.length-1]].code:'')+'（'+ws.length+'本）'; if(ws.length<n) lbl=ws.length+'本を続けて書き出す'; } }
   else if(n>1&&PRESETS[0]&&PRESETS[0].code){ var sets=nextSets(n); if(!sets.length) hint='英文集からセットを選ぶと使えます'; else { var a=PRESETS[sets[0]], b=PRESETS[sets[sets.length-1]]; hint=a.g+' '+a.code+(sets.length>1?' 〜 '+b.code:'')+'（'+sets.length+'本）'; if(sets.length<n) lbl=sets.length+'本を続けて書き出す'; } }
   if($('exportLbl')) $('exportLbl').textContent=lbl;
   if($('batchHint')) $('batchHint').textContent=hint;
 }
 var batchResults=[];
 function runBatch(){
-  var sets=nextSets(S.batch);
-  if(!sets.length){ toast(ISW()?'続けて作るには、先に単語セットを選んでください':'続けて作るには、先に英文集からセットを選んでください',4500); return; }
+  var daily=isDaily(), steps=daily?dailyQueue(S.batch):nextSets(S.batch).map(function(i){ return {i:i}; });
+  if(!steps.length){ toast(ISW()?'続けて作るには、先に単語セットを選んでください':'続けて作るには、先に英文集からセットを選んでください',4500); return; }
   batchResults.forEach(function(r){ if(r.url) URL.revokeObjectURL(r.url); }); batchResults=[];
   keepAwake(true);
   var k=0;
   (function step(){
-    if(k>=sets.length){ keepAwake(false); showBatch(false); return; }
-    if(k>0) applySet(sets[k]);
-    recordVideo((k+1)+' / '+sets.length).then(function(r){
+    if(k>=steps.length){
+      keepAwake(false);
+      // 毎日投稿の順：最後に作った動画の次へ進めておく（次の日はそのまま続きから）
+      if(daily){ var np=nextPos(steps[steps.length-1]); if(np) applyPos(np); }
+      showBatch(false); return; }
+    if(daily){ if(k>0||steps[k].tpl!==S.tpl) applyPos(steps[k]); }
+    else if(k>0) applySet(steps[k].i);
+    recordVideo((k+1)+' / '+steps.length).then(function(r){
       if(!r){ keepAwake(false); if(batchResults.length) showBatch(true); return; }
       r.url=URL.createObjectURL(r.blob); batchResults.push(r); k++;
       setTimeout(step,700);
@@ -2542,14 +2596,18 @@ function runBatch(){
 function showBatch(stopped){
   var list=$('batList'); list.innerHTML='';
   $('batHead').textContent=batchResults.length+'本できました';
-  $('batNote').textContent=(stopped?'途中でやめたので、できた分だけ並んでいます。':'')+'iPhone・iPadは「まとめて共有」から「ビデオを保存」で写真に入ります。Chromebookは「全部保存」でダウンロードに入ります。';
+  $('batNote').textContent=(stopped?'途中でやめたので、できた分だけ並んでいます。':'')+'zipには動画と、YouTubeに貼る文（1本ごとのtxtと一覧）が入ります。iPhone・iPadはzipが「ファイル」に入ります。YouTubeアプリで動画を選ぶには「動画をまとめて共有」→「ビデオを保存」で写真にも入れてください。';
+  var nums=batchResults.filter(function(r){ return r.post; }).map(function(r){ return r.post.no; });
+  var zname='rewind_'+(nums.length?pad3(Math.min.apply(null,nums))+(nums.length>1?'-'+pad3(Math.max.apply(null,nums)):''):fileBase())+'.zip';
+  prepZip($('batZip'),batchResults,zname,'zipで保存（動画'+batchResults.length+'本＋貼り付ける文）');
   batchResults.forEach(function(r){
     var it=document.createElement('div'); it.className='bitem';
     var row=document.createElement('div'); row.className='row';
-    var sp=document.createElement('span'); sp.textContent=r.title||r.name;
-    var sm=document.createElement('small'); sm.textContent=fmt(r.total)+' · '+(r.blob.size/1048576).toFixed(1)+'MB';
+    if(r.post){ var no=document.createElement('b'); no.className='pno'; no.textContent='#'+pad3(r.post.no); row.appendChild(no); }
+    var sp=document.createElement('span'); sp.textContent=r.post?postLabel(r.post):(r.title||r.name);
+    var sm=document.createElement('small'); sm.className='sub'; sm.textContent=fmt(r.total)+' · '+(r.blob.size/1048576).toFixed(1)+'MB'; sp.appendChild(sm);
     var a=document.createElement('a'); a.href=r.url; a.download=r.name; a.textContent='保存';
-    row.appendChild(sp); row.appendChild(sm); row.appendChild(a);
+    row.appendChild(sp); row.appendChild(a);
     var det=document.createElement('details'); var su=document.createElement('summary'); su.textContent='YouTube用のテキスト'; var yb=document.createElement('div'); yb.className='yt';
     det.appendChild(su); det.appendChild(yb); ytFields(yb,r.yt);
     it.appendChild(row); it.appendChild(det); list.appendChild(it);
@@ -2568,11 +2626,177 @@ $('exportBtn').onclick=function(){
   if(!cv.captureStream||!window.MediaRecorder){ toast('このブラウザは動画の書き出しに対応していません。ChromeかSafariの最新版で開いてください。',5000); return; }
   if((S.batch||1)>1){ runBatch(); return; }
   keepAwake(true);
-  recordVideo('').then(function(r){ keepAwake(false); if(r) showResult(r); });
+  var p0=isDaily()?curPos():null;
+  recordVideo('').then(function(r){ keepAwake(false); if(!r) return; showResult(r);
+    if(p0){ var np=nextPos(p0); if(np){ applyPos(np); toast('次は '+posName(np)+' にしました',3600); } } });
 };
 $('recCancel').onclick=function(){ cancelled=true; playing=false; cancelAnimationFrame(raf); if(rec&&rec.state!=='inactive') rec.stop(); else { cleanupRec(); $('recOv').classList.remove('show'); var d=recDone; recDone=null; if(d) d(null); } };
 $('resClose').onclick=function(){ $('resOv').classList.remove('show'); try{ $('resVideo').pause(); }catch(e){} };
 document.addEventListener('visibilitychange',function(){ if(document.hidden&&recording) toast('録画中は画面を切り替えないでください',4000); });
+
+
+// ---------- 毎日投稿の順（1つのセットを 穴うめ→並べかえ→瞬間英作文 のように型をかえて作り、次のセットへ） ----------
+function isDaily(){ return !ISW()&&S.flow==='daily'; }
+function usableSet(i){ return !!PRESETS[i]&&usableSents(PRESETS[i]).length>=3; }
+function curPos(){ if(ISW()||S.pidx==null||!PRESETS[S.pidx]||S.title.trim()!==setTitle(PRESETS[S.pidx])) return null; return {i:S.pidx,tpl:S.tpl}; }
+function nextPos(p){
+  var o=S.order, k=o.indexOf(p.tpl);
+  if(k<o.length-1) return {i:p.i,tpl:o[k+1]};
+  for(var i=p.i+1;i<PRESETS.length;i++) if(usableSet(i)) return {i:i,tpl:o[0]};
+  return null;
+}
+function prevPos(p){
+  var o=S.order, k=o.indexOf(p.tpl);
+  if(k>0) return {i:p.i,tpl:o[k-1]};
+  for(var i=p.i-1;i>=0;i--) if(usableSet(i)) return {i:i,tpl:o[o.length-1]};
+  return null;
+}
+function dailyQueue(n){ var p=curPos(), out=[]; while(p&&out.length<n){ out.push(p); p=nextPos(p); } return out; }
+function applyPos(p){ S.tpl=p.tpl; applySet(p.i); }
+function posName(p){ var s=PRESETS[p.i]; return s.g+' '+s.code+' '+E.TPL[p.tpl].name; }
+var ochips=$('ochips');
+function paintOrder(){
+  ochips.innerHTML='';
+  S.order.concat(ORDER_ALL.filter(function(k){ return S.order.indexOf(k)<0; })).forEach(function(k){
+    var on=S.order.indexOf(k), b=document.createElement('button'); b.className='och'+(on>=0?' on':'');
+    b.innerHTML='<i>'+(on>=0?on+1:'+')+'</i>'+E.TPL[k].name;
+    b.onclick=function(){
+      var j=S.order.indexOf(k);
+      if(j>=0){ if(S.order.length===1){ toast('1つは入れてください'); return; } S.order.splice(j,1); } else S.order.push(k);
+      changed(false); };
+    ochips.appendChild(b);
+  });
+  if(S.order.join()!==ORDER_DEF.join()){ var r=document.createElement('button'); r.className='olink'; r.textContent='おすすめに戻す';
+    r.onclick=function(){ S.order=ORDER_DEF.slice(); changed(false); }; ochips.appendChild(r); }
+}
+function paintFlow(){
+  var w=ISW(), d=isDaily();
+  $('flowRow').style.display=w?'none':''; $('orderRow').style.display=d?'':'none'; $('posRow').style.display=d?'':'none';
+  $('batchRow').style.borderTop=w?'0':''; $('batchRow').style.paddingTop=w?'0':'';
+  $('flowHint').textContent=d?'1つのセットを '+S.order.map(function(k){ return E.TPL[k].name; }).join('→')+' の順に作って、次のセットへ':'同じ型のまま、次のセットへ進みます';
+  if(d){
+    paintOrder();
+    var p=curPos(), np=p&&nextPos(p), pp=p&&prevPos(p);
+    $('posLbl').textContent=p?posName(p)+(S.order.indexOf(p.tpl)<0?'（順番に入っていない型）':''):'英文集からセットを選ぶと使えます';
+    $('posPrev').disabled=!pp; $('posNext').disabled=!np; $('posPrev').style.opacity=pp?'':'.4'; $('posNext').style.opacity=np?'':'.4';
+  }
+  paintPostBtn();
+}
+$('posPrev').onclick=function(){ var p=curPos(), q=p&&prevPos(p); if(q) applyPos(q); };
+$('posNext').onclick=function(){ var p=curPos(), q=p&&nextPos(p); if(q) applyPos(q); };
+
+// ---------- 投稿リスト（書き出した動画のYouTube用の文を残す。番号は投稿する順） ----------
+var PKEY=KEY+'-posts', POSTS=[];
+try{ POSTS=JSON.parse(localStorage.getItem(PKEY)||'[]'); if(!Array.isArray(POSTS)) POSTS=[]; }catch(e){ POSTS=[]; }
+function savePosts(){ try{ localStorage.setItem(PKEY,JSON.stringify(POSTS)); }catch(e){ toast('投稿リストを保存できませんでした（ブラウザの空きがありません）',5000); } }
+function pad3(n){ n=String(n); while(n.length<3) n='0'+n; return n; }
+function safeName(s){ return String(s).replace(/[\u200b\u200c]/g,'').replace(/[\\\/:*?"<>|｜（）()\s]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'review'; }
+function curPost(){
+  var t=curTitle().replace(/[\u200b\u200c]/g,'').trim(), k=t.indexOf('｜'); if(k<0) k=t.indexOf('|');
+  var head=k>=0?t.slice(0,k).trim():t, name=k>=0?t.slice(k+1).trim():'';
+  if(ISW()){ var wn=E.TPL.word.name+(S.wdir==='jp2en'?'（意味→英語）':''), wok=S.widx!=null&&WORDS[S.widx]&&S.wtitle===wordTitle(WORDS[S.widx]);
+    return {key:(wok?'w:'+WORDS[S.widx].code:'c:'+t)+':word:'+S.wdir,head:head||'自作',name:name,tpl:wn}; }
+  var ps=S.pidx!=null&&PRESETS[S.pidx]&&S.title.trim()===setTitle(PRESETS[S.pidx])?PRESETS[S.pidx]:null;
+  return {key:(ps?'p:'+ps.g+' '+ps.code:'c:'+t)+':'+S.tpl,head:head||'自作',name:name,tpl:E.TPL[S.tpl].name};
+}
+function recordPost(yt){
+  var c=curPost(), e=null;
+  POSTS.forEach(function(p){ if(p.key===c.key) e=p; });
+  if(!e){ var no=POSTS.reduce(function(m,p){ return Math.max(m,p.no||0); },0)+1; e={no:no,key:c.key,posted:false}; POSTS.push(e); }
+  e.head=c.head; e.name=c.name; e.tpl=c.tpl; e.yt=yt; e.date=new Date().toISOString();
+  e.file=pad3(e.no)+'_'+safeName(c.head)+'_'+safeName(c.tpl);
+  POSTS.sort(function(a,b){ return a.no-b.no; }); savePosts(); paintPostBtn();
+  return e;
+}
+function postLabel(e){ return e.head+' '+e.tpl; }
+function postTxt(e){
+  return '#'+pad3(e.no)+'  '+e.head+(e.name?'｜'+e.name:'')+' ／ '+e.tpl+'\n\n【タイトル】\n'+e.yt.title+'\n\n【説明】\n'+e.yt.desc+'\n\n【タグ】\n'+e.yt.tags+'\n';
+}
+function postsTxt(list,head){
+  var d=new Date();
+  return head+'（'+d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+' 保存）\n'+list.length+'本\n'+list.map(function(e){ return '#'+pad3(e.no)+' '+postLabel(e)+(e.posted?'（投稿済み）':''); }).join('\n')+'\n\n'+
+    list.map(postTxt).join('\n──────────\n\n');
+}
+function paintPostBtn(){ var n=POSTS.length, m=POSTS.filter(function(p){ return !p.posted; }).length; $('postCnt').textContent=n?'まだ '+m+'本 / '+n+'本':''; }
+var postView='todo', postUrl=null;
+function paintPosts(){
+  postView=S._pv==='全部'?'all':'todo';
+  var list=POSTS.filter(function(p){ return postView==='all'||!p.posted; }), box=$('postList'); box.innerHTML='';
+  var done=POSTS.filter(function(p){ return p.posted; }).length, nx=POSTS.filter(function(p){ return !p.posted; })[0];
+  $('postSum').textContent=POSTS.length?'書き出した動画 '+POSTS.length+'本・投稿した '+done+'本'+(nx?'。次に投稿するのは #'+pad3(nx.no)+' です。':'。'):'まだ書き出した動画はありません。書き出すと、YouTubeに貼る文がここに残ります。';
+  list.forEach(function(e){
+    var it=document.createElement('div'); it.className='bitem'+(e.posted?' done':'');
+    var row=document.createElement('div'); row.className='row';
+    var no=document.createElement('b'); no.className='pno'; no.textContent='#'+pad3(e.no);
+    var sp=document.createElement('span'); sp.textContent=postLabel(e); var sub=document.createElement('small'); sub.className='sub';
+    function subTxt(){ var d=new Date(e.date); sub.textContent=(e.name?e.name+' · ':'')+(d.getMonth()+1)+'/'+d.getDate()+' 書き出し'+(e.posted&&e.postedAt?' · '+(new Date(e.postedAt).getMonth()+1)+'/'+new Date(e.postedAt).getDate()+' 投稿':''); }
+    subTxt(); sp.appendChild(sub);
+    var tg=document.createElement('button'); tg.className='ptg'+(e.posted?' on':''); tg.textContent=e.posted?'投稿した ✓':'投稿した？';
+    tg.onclick=function(){ e.posted=!e.posted; e.postedAt=e.posted?new Date().toISOString():null; savePosts(); paintPostBtn();
+      tg.className='ptg'+(e.posted?' on':''); tg.textContent=e.posted?'投稿した ✓':'投稿した？'; it.className='bitem'+(e.posted?' done':''); subTxt();
+      var d2=POSTS.filter(function(p){ return p.posted; }).length, nx2=POSTS.filter(function(p){ return !p.posted; })[0];
+      $('postSum').textContent='書き出した動画 '+POSTS.length+'本・投稿した '+d2+'本'+(nx2?'。次に投稿するのは #'+pad3(nx2.no)+' です。':'。'); };
+    row.appendChild(no); row.appendChild(sp); row.appendChild(tg);
+    var det=document.createElement('details'); var su=document.createElement('summary'); su.textContent='YouTube用のテキスト'; var yb=document.createElement('div'); yb.className='yt';
+    det.appendChild(su); det.appendChild(yb); ytFields(yb,e.yt);
+    it.appendChild(row); it.appendChild(det); box.appendChild(it);
+  });
+  if(postUrl) URL.revokeObjectURL(postUrl); postUrl=null;
+  var a=$('postTxt');
+  if(list.length){ postUrl=URL.createObjectURL(new Blob([postsTxt(list,'REWIND 投稿リスト')],{type:'text/plain;charset=utf-8'})); a.href=postUrl; a.download='rewind_投稿リスト_'+(postView==='all'?'全部':'まだの分')+'.txt'; a.classList.remove('dis'); a.style.display=''; }
+  else { a.removeAttribute('href'); a.style.display='none'; }
+}
+$('postBtn').onclick=function(){ if(S._pv==null){ S._pv='まだの分'; } miniSeg('segPost',['まだの分','全部'],'_pv',function(){ paintPosts(); }); paintPosts(); $('postOv').classList.add('show'); };
+$('postClose').onclick=function(){ $('postOv').classList.remove('show'); };
+$('postOv').addEventListener('click',function(e){ if(e.target===this) this.classList.remove('show'); });
+
+// ---------- zip（外部ライブラリなし・無圧縮。動画とYouTubeに貼る文をまとめる） ----------
+var CRCT=(function(){ var t=new Uint32Array(256); for(var n=0;n<256;n++){ var c=n; for(var k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[n]=c>>>0; } return t; })();
+function crc32(u){ var c=0xFFFFFFFF; for(var i=0;i<u.length;i++) c=CRCT[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function blobBytes(b){
+  if(b.arrayBuffer) return b.arrayBuffer().then(function(x){ return new Uint8Array(x); });
+  return new Promise(function(res,rej){ var fr=new FileReader(); fr.onload=function(){ res(new Uint8Array(fr.result)); }; fr.onerror=rej; fr.readAsArrayBuffer(b); });
+}
+function makeZip(files){
+  var enc=new TextEncoder(), parts=[], central=[], off=0, cs=0, d=new Date(), i=0;
+  var tm=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, dt=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  function one(){
+    if(i>=files.length) return Promise.resolve();
+    var f=files[i++], isB=f.data instanceof Blob;
+    return (isB?blobBytes(f.data):Promise.resolve(enc.encode(f.data))).then(function(u){
+      var nm=enc.encode(f.name), crc=crc32(u), sz=u.length;
+      var h=new DataView(new ArrayBuffer(30));
+      h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,tm,true); h.setUint16(12,dt,true);
+      h.setUint32(14,crc,true); h.setUint32(18,sz,true); h.setUint32(22,sz,true); h.setUint16(26,nm.length,true); h.setUint16(28,0,true);
+      parts.push(h.buffer,nm,isB?f.data:u);
+      var c=new DataView(new ArrayBuffer(46));
+      c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true); c.setUint16(12,tm,true); c.setUint16(14,dt,true);
+      c.setUint32(16,crc,true); c.setUint32(20,sz,true); c.setUint32(24,sz,true); c.setUint16(28,nm.length,true); c.setUint16(30,0,true); c.setUint16(32,0,true); c.setUint16(34,0,true); c.setUint16(36,0,true); c.setUint32(38,0,true); c.setUint32(42,off,true);
+      central.push(c.buffer,nm); cs+=46+nm.length; off+=30+nm.length+sz;
+      return one();
+    });
+  }
+  return one().then(function(){
+    var e=new DataView(new ArrayBuffer(22));
+    e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cs,true); e.setUint32(16,off,true); e.setUint16(20,0,true);
+    return new Blob(parts.concat(central,[e.buffer]),{type:'application/zip'});
+  });
+}
+function zipFiles(results){
+  var files=[], posts=[];
+  results.forEach(function(r){ var base=r.name.replace(/\.[^.]+$/,''); files.push({name:r.name,data:r.blob});
+    if(r.post){ files.push({name:base+'.txt',data:postTxt(r.post)}); posts.push(r.post); } });
+  if(posts.length) files.unshift({name:'000_一覧.txt',data:postsTxt(posts,'REWIND 書き出した動画')});
+  return files;
+}
+var zipUrls={};
+function prepZip(a,results,name,label){
+  if(zipUrls[a.id]){ URL.revokeObjectURL(zipUrls[a.id]); zipUrls[a.id]=null; }
+  a.removeAttribute('href'); a.classList.add('dis'); a.textContent='zipを作っています…'; a.onclick=null;
+  makeZip(zipFiles(results)).then(function(z){
+    var u=URL.createObjectURL(z); zipUrls[a.id]=u; a.href=u; a.download=name; a.textContent=label; a.classList.remove('dis');
+  }).catch(function(){ a.textContent='zipを作れませんでした'; });
+}
 
 // ---------- 英文集 ----------
 var GRADES=['中1','中2','中3','活用','入試'];
@@ -2637,11 +2861,12 @@ function levelOK(en,grade){
 function setGrade(set){ if(/^中[123]$/.test(set.g)) return set.g; var m=(set.u||'').match(/中[123]/); return m?m[0]:null; }
 function usableSents(set){ if(S.lvl===false) return set.s; var g=setGrade(set); return set.s.filter(function(p){ return levelOK(p[0],g); }); }
 function presetLine(p){ return p[0]+' | '+p[1]+(p[2]?' | '+p[2]:''); }
+function pickTpl(){ return S.flow==='daily'&&S.order.indexOf('order')>=0?'order':S.tpl; }
 function pickN(arr,n,set){
   if(set) arr=usableSents(set);
   // 言いやすい短めの文を選び、出す順番はお話の順のまま
   function wc(p){ return p[0].replace(/[{}\[\]()_\/]/g,' ').trim().split(/\s+/).length; }
-  var idx=arr.map(function(p,i){ return {p:p,i:i,sc:wc(p)+(p[0].indexOf('{')>=0?0:1.5)+(S.tpl==='order'&&wc(p)>8?6:0)}; });
+  var idx=arr.map(function(p,i){ return {p:p,i:i,sc:wc(p)+(p[0].indexOf('{')>=0?0:1.5)+(pickTpl()==='order'&&wc(p)>8?6:0)}; });
   if(idx.length<=n) return arr.slice();
   idx.sort(function(a,b){ return a.sc-b.sc||a.i-b.i; });
   return idx.slice(0,n).sort(function(a,b){ return a.i-b.i; }).map(function(x){ return x.p; });
@@ -2657,6 +2882,8 @@ function buildPresetList(){
   });
 }
 function loadPreset(set){
+  // 毎日投稿の順では、セットを選んだら順番の1つ目の型から始める
+  if(isDaily()&&S.order.indexOf(S.tpl)!==0) S.tpl=S.order[0];
   var picked=pickN(set.s,S.pn,set);
   S.text=picked.map(presetLine).join('\n');
   S.title=setTitle(set); S.pidx=PRESETS.indexOf(set);
