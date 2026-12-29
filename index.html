@@ -701,14 +701,205 @@ function parseImi(t){
     return {t:c.replace(/[{}\[\]]/g,''),role:role};
   });
 }
-function prepItem(p,tpl,i){
+// ---------- 穴うめで空ける語を選ぶ ----------
+// 方針：その文の文法の要（現在完了・受け身・比較・進行形・助動詞・疑問詞・不定詞・動名詞・過去形など）を最優先。
+// なければ決まった言い方（good at / listen to など）、動詞、前置詞、ふつうの語の順。
+// 地名・人名など大文字で始まる語、数字・時刻、主語、代名詞・冠詞、あいづちは空けない。
+var BL=(function(){
+  function S(t){ var o={}; t.split(' ').forEach(function(w){ if(w) o[w]=1; }); return o; }
+  var BE=S("am is are was were be been being 'm 're 's");
+  var BE_C=S("i'm you're he's she's it's we're they're that's there's here's what's who's where's how's");
+  var BE_N=S("isn't aren't wasn't weren't");
+  var MODAL=S("can could must should may might would shall cannot can't couldn't shouldn't mustn't wouldn't");
+  var WILL=S("will won't i'll you'll he'll she'll it'll we'll they'll that'll");
+  var DO_N=S("don't doesn't didn't");
+  var DO_Q=S("do does did");
+  var HAVE=S("have has had 've haven't hasn't hadn't i've you've we've they've");
+  var WH=S("what where when who whom whose why how which");
+  var WH2=S("many much long old often far tall big about");
+  var PREP=S("at in on to from with for about of by into after before during under over near across through around without among between behind since until along off up out down past against toward towards");
+  var PRON=S("i you he she it we they me him her us them my your his its our their mine yours ours theirs myself yourself this that these those one someone something everyone everything anyone anything nothing nobody people");
+  var DET=S("a an the some any no every each another all both other");
+  var FUNC=S("and or but so if because than then too also very really just not yes no oh wow hi hello hey please ok okay well sure thanks thank yeah oops ah um sorry dear mr mrs ms dr");
+  var NUM=S("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million first second third fourth fifth sixth seventh eighth ninth tenth twice half");
+  var STARTERS=S("the a an this that these those my your his her our their its i you he she it we they there here what where when who why how which do does did is are am was were can could will would should must may shall let's let please today yesterday tomorrow now then so but and or also however for in on at to from with by after before during if because when one some many most all every each no yes oh wow well first next finally last look listen thank thanks hi hello sorry excuse welcome ok okay just maybe sometimes usually often always never again tonight long once some actually besides still");
+  var ADVS=S("often always usually sometimes never also really just still already ever even only soon finally again especially probably actually all both however recently once");
+  var SUBJ=S("i you we they he she it people everyone someone everybody somebody nobody this that who");
+  var OBJ=S("me us him her them it your my our his their this these those");
+  var COMP_ADJ=S("cheaper larger smaller bigger longer shorter taller older younger better faster easier harder higher lower earlier warmer colder hotter newer nicer heavier lighter happier busier stronger wider deeper closer worse prettier cuter");
+  var ADJ_PP=S("surprised interested excited tired scared worried bored pleased shocked married satisfied disappointed amazed closed finished crowded embarrassed confused");
+  var ING_NOT=S("thing nothing something anything everything morning evening king ring sing bring spring string during ceiling interesting exciting boring amazing surprising relaxing shocking ing wedding pudding building");
+  var IRR_PAST=S("went came saw ate took made had did got gave told said thought bought brought found left met ran swam wrote read knew grew drew drank sang sat stood felt heard kept lost paid sent spent taught understood won wore began became broke caught chose drove fell flew forgot held hurt led let put rode rang rose shook slept spoke stole threw woke built lent meant sold hid fought dug fed sold struck");
+  var PP=S("been gone seen done made written known taken given eaten heard met found had got gotten become come left lost kept built sent sold called grown spoken held run taught thought bought brought told said chosen broken stolen worn drawn shown begun swum flown forgotten used born located");
+  var VLEM="be have do go come see look watch listen hear say speak talk tell ask answer call know think feel want need like love enjoy hope try make take give get put use find keep leave bring buy sell pay send show help work play study learn teach read write draw sing dance run walk swim fly drive ride sit stand sleep wake eat drink cook clean wash open close start begin finish stop wait meet visit live stay move travel carry catch throw hit win lose join choose decide plan practice change grow build break fix save spend wear cut kill die believe understand remember forget wonder worry agree explain introduce invite cry laugh smile shine shout recycle compete borrow lend miss guess hold turn touch pick share collect protect create support solve hurry arrive return reach climb enter score chat wave mop mean become happen sound seem appear prepare raise add check count design produce provide improve reduce increase continue communicate respect admire belong celebrate discover imagine invent notice offer order receive rent repeat search sell serve shop sign smell taste trust stand mix bake boil fry pass fill follow kick knock lead lie lift marry paint pull push relax rest roll rush shake shut sing skate ski smoke spell surf thank train vote wish worry accept act allow apply ask bake bite blow bow burn camp cheer complain cover cross dream drop exercise fail fall feed fight float gather greet hang hate hike hunt jog jump knit lay lock nod own pack park point pour pray print promise rain recommend refuse remove repair reply report rescue dig affect trick perform praise contact place bite swallow sigh major signal guarantee pollute cause require welcome name end value hold produce destroy express raise reach respect protect save share solve survive respond ring rule sail scream shoot sink skip slide snow spill spread steal step stir suggest surprise swing switch type wake warn waste wrap yell release reuse donate deliver express encourage experience prefer realize recognize express";
+  var VF={}, VB={};
+  VLEM.split(' ').forEach(function(v){ if(!v) return; VB[v]=1; VF[v]=1;
+    var s=/(s|x|z|ch|sh|o)$/.test(v)?v+'es':/[^aeiou]y$/.test(v)?v.slice(0,-1)+'ies':v+'s'; VF[s]=1;
+    var d=/e$/.test(v)?v+'d':/[^aeiou]y$/.test(v)?v.slice(0,-1)+'ied':v+'ed'; VF[d]=1;
+    var g=/ie$/.test(v)?v.slice(0,-2)+'ying':/[^e]e$/.test(v)?v.slice(0,-1)+'ing':v+'ing'; VF[g]=1;
+    if(/^[^aeiou]*[aeiou][^aeiouwxy]$/.test(v)){ var dd=v+v.slice(-1); VF[dd+'ed']=1; VF[dd+'ing']=1; }
+  });
+  Object.keys(IRR_PAST).forEach(function(w){ VF[w]=1; }); Object.keys(PP).forEach(function(w){ VF[w]=1; });
+  // 形容詞＋前置詞、動詞＋前置詞などの決まった言い方（空けるのは右の番号の語）
+  var COLL_ADJ=[["good","at"],["bad","at"],["interested","in"],["famous","for"],["proud","of"],["afraid","of"],["different","from"],["full","of"],["ready","for"],["kind","to"],["close","to"],["late","for"],["able","to"],["popular","with"],["popular","among"],["similar","to"],["known","for"],["fond","of"],["tired","of"],["sure","of"],["worried","about"],["excited","about"],["sorry","for"],["careful","with"],["busy","with"],["satisfied","with"],["surprised","at"]];
+  var COLL_V=[["listen","to"],["look","at"],["look","for"],["look","forward"],["wait","for"],["talk","about"],["talk","with"],["talk","to"],["think","about"],["think","of"],["take","care"],["care","about"],["agree","with"],["arrive","at"],["arrive","in"],["get","up"],["come","from"],["belong","to"],["depend","on"],["help","with"],["laugh","at"],["learn","about"],["know","about"],["hear","about"],["hear","from"],["worry","about"],["run","away"],["give","up"],["put","on"],["take","off"],["turn","on"],["turn","off"],["pick","up"],["throw","away"],["grow","up"],["find","out"],["come","back"],["go","back"],["say","goodbye"],["be","from"]];
+  var FIXED=[["for","example",[1]],["a","lot","of",[1]],["lots","of",[0]],["each","other",[1]],["in","front","of",[1]],["because","of",[1]],["such","as",[0]],["at","first",[1]],["at","last",[1]],["at","home",[0]],["of","course",[1]],["all","over",[1]],["a","little",[1]],["a","few",[1]],["kind","of",[0]],["thank","you",[0]],["how","about",[1]],["by","the","way",[2]],["in","the","future",[2]],["over","there",[1]],["right","now",[1]],["after","school",[0]],["on","time",[0]],["next","to",[0]],["more","than",[0]]];
+  function irrPP(l){ return PP[l]||(/ed$/.test(l)&&l.length>3); }
+  function pastForm(l){ return IRR_PAST[l]||(/ed$/.test(l)&&VF[l]&&!VB[l]); }
+  var FOCUS=[ ['過去進行形','prog'],['進行形','prog'],['when','conj'],['接続詞','conj'],['未来','future'],['There','there'],['不定詞','inf'],['must','modal'],['have to','modal'],['依頼','modal'],['should','modal'],['動名詞','ger'],['比較','comp'],['as','comp'],['受け身','pass'],['現在完了','perf'],['関係代名詞','rel'],['間接疑問','rel'],['仮定法','subj'],['分詞','ing'],['感嘆文','wh'] ];
+
+  function pick(words,ctx){
+    ctx=ctx||{}; var focus=ctx.focus||'', g1=!ctx.grade||ctx.grade==='中1';
+    var n=words.length, T=words.map(function(w,i){
+      var core=splitPunct(w.text).core.replace(/^["'“‘(]+/,''), low=core.toLowerCase().replace(/’/g,"'");
+      return {w:w,i:i,core:core,low:low,cap:/^[A-Z]/.test(core),end:/[.!?:]["'”’)]*$/.test(w.text)&&!/^(mr|ms|mrs|dr|mt|st)\.$/i.test(w.text),comma:/[,;]["'”’)]*$/.test(w.text)};
+    });
+    function L(k){ return k>=0&&k<n?T[k].low:''; }
+    var capN=T.filter(function(t){ return t.cap; }).length, title=n>=3&&capN===n||n>=5&&capN>=n*0.7;
+    function known(l){ return STARTERS[l]||BE_C[l]||VF[l]||WH[l]||PREP[l]||DO_N[l]||MODAL[l]||WILL[l]||BE_N[l]||HAVE[l]||BE[l]||PRON[l]||DET[l]||FUNC[l]||ADVS[l]||l==="let's"; }
+    T.forEach(function(t,i){
+      t.start=(i===0)||T[i-1].end||(T[i-1].comma&&t.cap&&(STARTERS[t.low]||WH[t.low]||BE_C[t.low]));
+      var letters=t.low.replace(/[^a-z]/g,'');
+      t.num=/\d/.test(t.low)||!!NUM[t.low]||/^(a\.m\.|p\.m\.)$/.test(t.low);
+      t.cal=/^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december)$/.test(t.low);
+      t.proper=t.cap && t.low!=='i' && !/^i'/.test(t.low) && !t.cal && ((!t.start&&!title) || !known(t.low));
+      if(t.cap && /\./.test(t.core)) t.proper=true; // U.S. Mt. など
+      // 文のはじめの知らない語でも、あとに a / the / me などが続けば命令文の動詞
+      if(t.proper&&t.start&&!/\./.test(t.core)&&(DET[L(i+1)]||OBJ[L(i+1)])&&L(i+1)!=='it'&&!/'s$/.test(t.low)&&!/s$/.test(t.low)) { t.proper=false; t.impV=true; }
+      t.bad=t.num||t.proper||!letters||t.w.role==='S'&&!WH[t.low];
+    });
+    function sentEnd(k){ while(k<n-1&&!T[k].end) k++; return k; }
+    function isQ(k){ return /\?["'”’)]*$/.test(T[sentEnd(k)].w.text); }
+    function nounish(k,okEnd){ if(k<0||k>=n) return false; var t=T[k]; if(t.end&&!okEnd) return false; if(t.proper) return true; var l=t.low; if(!/[a-z]/.test(l)) return false;
+      return !DET[l]&&!PREP[l]&&!PRON[l]&&!FUNC[l]&&!ADVS[l]&&!BE[l]&&!BE_C[l]&&!BE_N[l]&&!HAVE[l]&&!MODAL[l]&&!WILL[l]&&!DO_N[l]&&!DO_Q[l]&&!WH[l]&&l!=='than'&&l!=="let's"; }
+    var cands=[];
+    var SOK={inf:1,ger:1,wh:1,rel:1,comp:1,conj:1};
+    function add(idx,score,kind){ idx=idx.filter(function(v,k,a){ return v!=null&&v>=0&&v<n&&a.indexOf(v)===k; }); if(!idx.length||idx.length>3) return; if(idx.some(function(k){ var t=T[k]; return SOK[kind]?(t.num||t.proper):t.bad; })) return; cands.push({idx:idx,score:score,kind:kind}); }
+    function skipAdv(k){ while(k<n&&ADVS[L(k)]) k++; return k; }
+    function ingV(l){ return /ing$/.test(l)&&l.length>4&&!ING_NOT[l]; }
+    for(var i=0;i<n;i++){
+      var l=L(i), nx=skipAdv(i+1), ln=L(nx);
+      // 現在完了（Have you ever been ～? の形も）
+      if(HAVE[l]){ var k=nx; if(ln==='not') k=skipAdv(k+1);
+        if(T[i].start&&isQ(i)&&/^(have|has)$/.test(l)){ var q=i+1; if(SUBJ[L(q)]||nounish(q)){ q++; if(nounish(q)&&!PP[L(q)]) q++; q=skipAdv(q); if(irrPP(L(q))) add([i,q],90,'perf'); } }
+        else if(irrPP(L(k))&&!(L(k+1)==='to'&&/^(had|got)$/.test(L(k)))&&!(l==='had'&&L(k)==='had')&&!(l==='had'&&k+1<n&&!T[k+1].proper&&nounish(k+1,true))) add(k===i+1?[i,k]:[i,k],90,'perf'); }
+      // 受け身／進行形／be going to
+      if(BE[l]||BE_C[l]||BE_N[l]){ var k2=nx; if(ln==='not') k2=skipAdv(k2+1); var lv=L(k2);
+        var me=(BE[l]||BE_N[l])&&k2===i+1?[i,k2]:[k2];
+        if(lv==='going'&&L(k2+1)==='to'){ add([k2,k2+1],80,'future'); }
+        else if(ingV(lv)&&!T[k2].proper&&!/^(interesting|exciting|boring|amazing|surprising|shocking|relaxing|fascinating|disappointing|confusing|touching)$/.test(lv)) add(me,82,'prog');
+        else if(lv==='born') add(me,60,'pass');
+        else if((PP[lv]||(/ed$/.test(lv)&&lv.length>3))&&!ADJ_PP[lv]&&!/^(tired|excited|interested|located)$/.test(lv)&&!(lv==='used'&&L(k2+1)==='to')) add(me,88,'pass');
+        else if(lv==='located'||lv==='used'&&L(k2+1)==='to') add(me,70,'pass');
+      }
+      // 比較
+      if(L(i+1)==='than'&&(/er$/.test(l)||l==='better'||l==='more'||l==='less'||l==='worse')) add([i],84,'comp');
+      if((l==='more'||l==='less')&&(L(i+2)==='than'||L(i+3)==='than'||L(i+4)==='than')&&nounish(i+1)) add([i,i+1],85,'comp');
+      if(COMP_ADJ[l]&&L(i+1)!=='than') add([i],80,'comp');
+      if((l==='most'||l==='least')&&i>0&&(DET[L(i-1)]||/'s$/.test(L(i-1))||/^(my|your|his|her|our|their|its)$/.test(L(i-1)))&&nounish(i+1)) add([i,i+1],84,'comp');
+      if((l==='the'||/'s$/.test(l)||/^(my|your|his|her|our|their|its)$/.test(l))&&(L(i+1)==='best'||L(i+1)==='worst'||(/est$/.test(L(i+1))&&L(i+1).length>4&&!/^(rest|west|interest|test|guest|nest|chest|forest|request|honest|harvest|contest|suggest|invest|protest|interest)$/.test(L(i+1))))) add([i+1],84,'comp');
+      if(l==='as'&&L(i+2)==='as'&&nounish(i+1)&&!/^(soon|well|much|many)$/.test(L(i+1))) add([i,i+1,i+2],84,'comp');
+      if(l==='as'&&L(i+3)==='as'&&/^(many|much)$/.test(L(i+1))) add([i,i+1],84,'comp');
+      // 関係代名詞・間接疑問
+      if((l==='who'||l==='which'||l==='whose'||l==='whom')&&!T[i].start&&!isQ(i)) add([i],86,'rel');
+      if(l==='that'&&i>0&&/^(think|thought|know|knew|hope|hoped|say|says|said|believe|believed|sure|glad|afraid|found|feel|felt|learned|realized|heard|hear|shows|showed|means|meant|told|tell)$/.test(L(i-1))&&i<n-1&&!T[i].end) add([i],72,'conj');
+      else if(l==='that'&&i>1&&!T[i].start&&nounish(i-1)&&!VF[L(i-1)]&&!T[i-1].comma&&(VF[L(i+1)]&&!/s$/.test(L(i+1))===false||SUBJ[L(i+1)]&&!/^(this|that|it)$/.test(L(i+1))||VF[L(i+1)])&&!DET[L(i+1)]&&i<n-1&&!T[i].end) add([i],86,'rel');
+      if(WH[l]&&!T[i].start&&i>0&&/^(know|knows|knew|ask|asked|tell|told|wonder|wondered|remember|understand|show|guess|decide|decided|learn|learned|see|explain|sure|forget|forgot)$/.test(L(i-1))) add([i],86,'rel');
+      // 未来・助動詞
+      if(WILL[l]) add([i],80,'future');
+      if(MODAL[l]) add(l==='would'&&/^(like|love)$/.test(L(i+1))?[i,i+1]:[i],78,'modal');
+      if((l==='have'||l==='has'||l==='had')&&L(i+1)==='to'&&VB[L(i+2)]) add([i,i+1],78,'modal');
+      if((l==="don't"||l==="doesn't")&&L(i+1)==='have'&&L(i+2)==='to') add([i,i+1,i+2],78,'modal');
+      if(/^(i'd|you'd|we'd|they'd|he'd|she'd)$/.test(l)&&/^(like|love)$/.test(L(i+1))) add([i+1],70,'modal');
+      // There is / are
+      if(l==='there'){ var kb=skipAdv(i+1); if(BE[L(kb)]||BE_N[L(kb)]) add([kb],76,'there'); }
+      if(/^(is|are|was|were)$/.test(l)&&L(i+1)==='there'&&T[i].start) add([i],76,'there');
+      if(l==="there's"&&T[i].start&&!T[i].end) add([i],70,'there');
+      // 疑問詞・感嘆文
+      if(WH[l]&&T[i].start){ var ix=[i]; if(l==='how'&&WH2[L(i+1)]) ix.push(i+1); if(l==='what'&&L(i+1)==='about') ix.push(i+1); add(ix,74,'wh'); }
+      if(/^(what's|where's|who's|how's)$/.test(l)&&T[i].start) add([i],70,'wh');
+      // 接続詞
+      var CJ=/^(when|if|because|while|until|although|though|before|after)$/;
+      if(CJ.test(l)&&!T[i].start&&i>0&&!(/^(before|after|until)$/.test(l)&&!(SUBJ[L(i+1)]||nounish(i+1)&&VF[L(i+2)]))&&!(l==='when'&&isQ(i))) add([i],72,'conj');
+      if(CJ.test(l)&&T[i].start&&!isQ(i)&&!/^(before|after|until)$/.test(l)) add([i],72,'conj');
+      // 不定詞
+      if(l==='to'&&i<n-1&&(VB[L(i+1)]||/^[a-z]+$/.test(T[i+1].core)&&!NUM[L(i+1)]&&!FUNC[L(i+1)]&&!ADVS[L(i+1)]&&!PREP[L(i+1)]&&!/(s|ing)$/.test(L(i+1))&&!T[i+1].end&&(DET[L(i+2)]||OBJ[L(i+2)]||PREP[L(i+2)]))&&[L(i-1),L(i-2),L(i-3)].indexOf('from')<0&&!T[i+1].proper&&!DET[L(i+1)]&&!PRON[L(i+1)]&&!/^(school|bed|work|lunch|dinner|class|town|church)$/.test(L(i+1))&&!/^(go|goes|went|come|comes|came|listen|listened|listens|talk|talked|talks|get|got|next|belong|belongs|similar|kind|close|according|due|thanks|back|way|return|returned)$/.test(L(i-1))) add([i,i+1],70,'inf');
+      // 動名詞・分詞
+      if(ingV(l)&&VF[l]&&i>0&&/^(like|likes|liked|love|loves|loved|enjoy|enjoys|enjoyed|finish|finished|stop|stopped|start|started|began|begin|keep|kept|practice|try|mind|worth|quit|avoid|imagine)$/.test(L(i-1))) add([i],68,'ger');
+      if(ingV(l)&&VF[l]&&i>0&&/^(at|of|about|for|without|before|after|by|in|on|from)$/.test(L(i-1))) add([i],58,'ger');
+      if(ingV(l)&&VF[l]&&T[i].start&&!isQ(i)) add([i],68,'ger');
+      if(i>0&&nounish(i-1)&&(!VF[L(i-1)]||DET[L(i-2)])&&!T[i-1].comma&&(DET[L(i+1)]||PREP[L(i+1)]||OBJ[L(i+1)])&&(ingV(l)&&VF[l]||(PP[l]||/ed$/.test(l)&&l.length>4)&&!ADJ_PP[l]&&PREP[L(i+1)])&&!(i>1&&(BE[L(i-2)]||HAVE[L(i-2)]))&&T.slice(i+2).some(function(t){ return BE[t.low]||t.w.role==='V'||IRR_PAST[t.low]||/ed$/.test(t.low)&&VF[t.low]; })) add([i],66,'ing');
+      // 疑問文・否定文の do、短い答え
+      if(DO_Q[l]&&T[i].start&&isQ(i)) add([i],66,'do');
+      if(DO_N[l]) add([i],66,'do');
+      if(DO_Q[l]&&L(i+1)==='not') add([i,i+1],66,'do');
+      if(T[i].end&&i>0&&SUBJ[L(i-1)]&&/^(yes|no)$/.test(L(0))&&(HAVE[l]||DO_Q[l]||BE[l]||MODAL[l]||BE_N[l]||DO_N[l])) add([i],66,'do');
+      if(BE_N[l]) add([i],50,'neg');
+      if(BE[l]&&L(i+1)==='not') add([i,i+1],46,'neg');
+      // 形容詞・動詞＋前置詞
+      COLL_ADJ.forEach(function(c){ if(l===c[0]&&L(i+1)===c[1]) add([i,i+1],64,'coll'); });
+      COLL_V.forEach(function(c){ if((l===c[0]||VF[l]&&lem(l)===c[0])&&L(i+1)===c[1]) add([i+1],PREP[c[1]]&&!/^(up|off|out|down|away)$/.test(c[1])?56:48,'coll'); });
+      FIXED.forEach(function(f){ var m=true; for(var q=0;q<f.length-1;q++) if(L(i+q)!==f[q]) m=false; if(m) add(f[f.length-1].map(function(q){ return i+q; }),55,'fixed'); });
+      if(l==="let's"&&VB[L(i+1)]) add([i+1],54,'imp');
+      if(l==='let'&&T[i].start&&OBJ[L(i+1)]&&VB[L(i+2)]) add([i+2],54,'imp');
+    }
+    // 動詞（印 [ ] があればそれ、なければ主語のあとの動詞を探す）
+    var vIdx=[]; T.forEach(function(t,k){ if(t.w.role==='V') vIdx.push(k); });
+    if(!vIdx.length){
+      T.forEach(function(t,k){ if(BE[t.low]&&t.low!=="'s"&&t.low!=="'m"&&t.low!=="'re"&&!/^(be|been|being)$/.test(t.low)) add([k],44,'be'); else if(BE_C[t.low]&&t.low!=="there's") add([k],g1?38:28,'be'); });
+      for(var k=0;k<n;k++){ var t=T[k], lw=t.low;
+        if(BE[lw]||BE_C[lw]||MODAL[lw]||WILL[lw]||DO_N[lw]||ADVS[lw]||t.bad&&!t.impV) continue;
+        if(BE[L(k+1)]||BE_N[L(k+1)]||MODAL[L(k+1)]||WILL[L(k+1)]||DO_N[L(k+1)]||HAVE[L(k+1)]&&!T[k].end) continue;
+        var p=k-1; while(p>=0&&ADVS[L(p)]&&!T[p].end) p--;
+        var hv=HAVE[lw]&&(!irrPP(L(k+1))||k+2<n&&!T[k+2].proper&&nounish(k+2,true))&&L(k+1)!=='to'&&!/'/.test(lw);
+        var vf=VF[lw]||hv||/ed$/.test(lw)&&lw.length>3&&!t.cap&&!VB[lw];
+        var prn=p>=0&&!T[p].end&&/^(i|you|we|they|he|she)$/.test(L(p));
+        var subj=p>=0&&!T[p].end&&(!T[p].comma||(IRR_PAST[lw]||/ed$/.test(lw)&&!VB[lw])&&(OBJ[L(k+1)]||DET[L(k+1)]))&&(SUBJ[L(p)]||nounish(p)&&!VF[L(p)]||T[p].proper)&&!(HAVE[lw]&&!hv);
+        var imp=VB[lw]&&!t.cap===false&&false;
+        var nxOK=k===n-1||t.end||t.comma||DET[L(k+1)]||OBJ[L(k+1)]||PREP[L(k+1)]||/^(straight|home|back|here|there|away|up|down|out|in|on|off|together|well|hard|carefully|quietly|me|us|you)$/.test(L(k+1));
+        imp=(VB[lw]||t.impV)&&nxOK&&(t.start||p>=0&&/^(please|let's|so|and|now|then|but)$/.test(L(p))||p>=0&&T[p].comma)&&!SUBJ[lw];
+        if(prn&&!t.cap&&!PREP[lw]&&!DET[lw]&&!PRON[lw]&&!FUNC[lw]&&!HAVE[lw]&&!/'/.test(lw)&&/^[a-z]+$/.test(lw)) subj=true, vf=true;
+        if(imp){ vIdx.push(k); add([k],54,'imp'); break; }
+        if(subj&&vf){ vIdx.push(k); break; }
+      }
+    }
+    // 動詞のかたまり（is eating など）は1つにまとめる
+    var groups=[]; vIdx.forEach(function(k){ var g=groups[groups.length-1]; if(g&&g[g.length-1]===k-1) g.push(k); else groups.push([k]); });
+    groups.forEach(function(g){
+      var lows=g.map(function(k){ return L(k); }), main=lows[lows.length-1];
+      if(g.length===1&&BE[main]) add(g,44,'be');
+      else if(g.length===1&&BE_C[main]) add(g,g1?38:28,'be');
+      else if(g.length===1&&(pastForm(main)||/ed$/.test(main)&&main.length>3&&!VB[main])) add(g,60,'past');
+      else if(g.length===1&&/s$/.test(main)&&!/ss$/.test(main)&&T[g[0]-1]&&!SUBJ[L(g[0]-1)]||g.length===1&&/s$/.test(main)&&/^(he|she|it|this|that)$/.test(L(g[0]-1))) add(g,52,'v3');
+      else add(g,50,'verb');
+    });
+    // 前置詞
+    T.forEach(function(t,k){ if(PREP[t.low]&&!/^(to|of)$/.test(t.low)&&k<n-1&&!T[k].end) add([k],42,'prep'); });
+    // ふつうの語（長いもの。地名・人名・数字・代名詞・冠詞・あいづちは除く）
+    var best=null; T.forEach(function(t,k){ if(t.bad||t.cap&&!t.start&&!t.cal||PRON[t.low]||DET[t.low]||FUNC[t.low]||BE[t.low]||BE_C[t.low]||PREP[t.low]||WH[t.low]||t.low.length<3) return; var sc=30+Math.min(t.low.length,10)*0.1-(t.cal?0.5:0); if(!best||sc>best.score) best={idx:[k],score:sc,kind:'word'}; });
+    if(best) cands.push(best);
+    // 入試のセットはその単元の文法を優先
+    if(focus){ var fk=[]; FOCUS.forEach(function(f){ if(focus.indexOf(f[0])>=0) fk.push(f[1]); }); cands.forEach(function(c){ if(fk.indexOf(c.kind)>=0) c.score+=30; }); }
+    cands.sort(function(a,b){ return b.score-a.score||a.idx[0]-b.idx[0]; });
+    return {pick:cands[0]||null,cands:cands,T:T};
+  }
+  function lem(l){ if(VB[l]) return l; var c=[l.replace(/ies$/,'y'),l.replace(/es$/,''),l.replace(/s$/,''),l.replace(/ied$/,'y'),l.replace(/ed$/,''),l.replace(/d$/,''),l.replace(/ing$/,''),l.replace(/ing$/,'e'),l.replace(/(.)\1ed$/,'$1'),l.replace(/(.)\1ing$/,'$1')]; for(var q=0;q<c.length;q++) if(VB[c[q]]) return c[q];
+    var irr={went:'go',came:'come',saw:'see',ate:'eat',took:'take',made:'make',had:'have',did:'do',got:'get',gave:'give',told:'tell',said:'say',thought:'think',bought:'buy',brought:'bring',found:'find',left:'leave',met:'meet',ran:'run',looked:'look',heard:'hear',listened:'listen',talked:'talk',waited:'wait'}; return irr[l]||l; }
+  return {pick:pick};
+})();
+function autoBlank(words,ctx){
+  var r=BL.pick(words,ctx);
+  if(r.pick){ r.pick.idx.forEach(function(k){ words[k].blank=true; }); return r.pick; }
+  // どうしても見つからないときは、いちばん長い語（数字以外）
+  var best=null,bl=-1; words.forEach(function(w){ var c=splitPunct(w.text).core.replace(/[^A-Za-z']/g,''); if(c.length>bl){bl=c.length;best=w;} }); if(best) best.blank=true;
+  return null;
+}
+function blankCtx(cfg){ var m=((cfg&&cfg.title)||'').match(/^(中[123]|活用|入試)/); return {focus:(cfg&&cfg.focus)||'',grade:m?m[1]:''}; }
+function prepItem(p,tpl,i,cfg){
   var it=p; it.i=i; it.cache={};
   if(tpl==='fill'){
-    if(!it.words.some(function(w){return w.blank;})){
-      var cand=it.words.filter(function(w){return w.role==='V';});
-      if(!cand.length){ var best=null,bl=-1; it.words.forEach(function(w){ var c=splitPunct(w.text).core.replace(/[^A-Za-z']/g,''); if(c.length>bl){bl=c.length;best=w;} }); if(best) cand=[best]; }
-      cand.forEach(function(w){w.blank=true;});
-    }
+    // 英文に _ _ の印があればそれを空ける。なければ文法の要になる語を選ぶ（BL参照）
+    if(!it.words.some(function(w){return w.blank;})) autoBlank(it.words,blankCtx(cfg));
   } else it.words.forEach(function(w){ w.blank=false; });
   if(tpl==='order'){
     var groups=[];
@@ -741,7 +932,7 @@ function build(cfg){
   var isW=cfg.tpl==='word', ent=isW?ENTER_W:ENTER;
   lines.forEach(function(l){ if(!l.trim()) return;
     if(isW){ var w=parseWord(l); if(!w.plain && !w.jp) return; w.i=items.length; w.cache={}; items.push(w); return; }
-    var p=parseLine(l); if(!p.plain && !p.jp) return; items.push(prepItem(p,cfg.tpl,items.length)); });
+    var p=parseLine(l); if(!p.plain && !p.jp) return; items.push(prepItem(p,cfg.tpl,items.length,cfg)); });
   var t=INTRO, segs=[], ev=[{t:0,k:'sting'}], tts=[];
   items.forEach(function(it){
     var th=thinkFor(cfg,it);
@@ -1964,7 +2155,8 @@ function syncUI(){
 }
 function cfg(){
   if(ISW()) return {tpl:'word',title:S.wtitle.trim(),text:S.wtext,hook:S.whook.trim()||defaultHook(),outro:S.woutro.trim()||defaultOutro(),think:S.wthink,show:S.wshow,color:S.color,cube:S.cube,wdir:S.wdir};
-  return {tpl:S.tpl,title:S.title.trim(),text:S.text,hook:S.hook.trim()||defaultHook(),outro:S.outro.trim(),think:S.think,show:S.show,color:S.color,cube:S.cube};
+  var ps=S.pidx!=null&&PRESETS[S.pidx]&&S.title.trim()===setTitle(PRESETS[S.pidx])?PRESETS[S.pidx]:null;
+  return {tpl:S.tpl,title:S.title.trim(),text:S.text,hook:S.hook.trim()||defaultHook(),outro:S.outro.trim(),think:S.think,show:S.show,color:S.color,cube:S.cube,focus:ps&&ps.g==='入試'?ps.u:''};
 }
 function fmt(t){ t=Math.max(0,t); var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
 function changed(rebuildNow){
