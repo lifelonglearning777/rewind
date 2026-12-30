@@ -1945,17 +1945,20 @@ function logo(ctx,cx,cy){
 // 学年の箱「中1」：数字は右の番号（01）と同じ書体・同じ大きさ、「中」は数字と同じ高さまで小さく
 function inkBox(ctx,t){ var m=ctx.measureText(t); return {w:m.width,a:m.actualBoundingBoxAscent||0,d:m.actualBoundingBoxDescent||0,l:m.actualBoundingBoxLeft||0,r:m.actualBoundingBoxRight||m.width}; }
 function badgeGrade(ctx,kan,dig,cx,cy,maxW,numSize,col){
-  var D=numSize; ctx.font=F.num(D); var db=inkBox(ctx,dig), dH=db.a+db.d;
+  // 2026-12-30 Sayaka「中と１を比べると線の太さが違って変」→ 数字は細め（500）で「中」の線と同じ太さに、
+  // 縁取りは「中」と数字で同じ幅に（少し細く）、全体を小さく（Sayaka「一回り文字を小さく」）、「中」と数字の間を少しあける。「中」と数字の大きさの比はそのまま
+  var Z=0.78, D=numSize*Z, dF=function(z){ return '500 '+z+'px '+ENF+', sans-serif'; };
+  ctx.font=dF(D); var db=inkBox(ctx,dig), dH=db.a+db.d;
   ctx.font=F.jpB(100); var kb0=inkBox(ctx,kan), K=100*dH/Math.max(1,kb0.a+kb0.d);
-  ctx.font=F.jpB(K); var kb=inkBox(ctx,kan), gap=D*0.04;
+  ctx.font=F.jpB(K); var kb=inkBox(ctx,kan), gap=D*0.13;
   var tw=(kb.l+kb.r)+gap+(db.l+db.r);
-  if(tw>maxW){ var z=maxW/tw; D*=z; K*=z; gap*=z; ctx.font=F.num(D); db=inkBox(ctx,dig); ctx.font=F.jpB(K); kb=inkBox(ctx,kan); tw=(kb.l+kb.r)+gap+(db.l+db.r); }
-  var x0=cx-tw/2;
+  if(tw>maxW){ var z=maxW/tw; D*=z; K*=z; gap*=z; ctx.font=dF(D); db=inkBox(ctx,dig); ctx.font=F.jpB(K); kb=inkBox(ctx,kan); tw=(kb.l+kb.r)+gap+(db.l+db.r); }
+  var x0=cx-tw/2, lw=K*0.14;
   ctx.save(); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.lineJoin='round';
   // それぞれの字のインクの上下の真ん中を cy にそろえる
-  [[kan,F.jpB(K),kb,K],[dig,F.num(D),db,D]].forEach(function(p){
+  [[kan,F.jpB(K),kb],[dig,dF(D),db]].forEach(function(p){
     var b=p[2], x=x0+b.l, y=cy+(b.a-b.d)/2;
-    ctx.font=p[1]; ctx.lineWidth=p[3]*0.16; ctx.strokeStyle=col.dark; ctx.strokeText(p[0],x,y);
+    ctx.font=p[1]; ctx.lineWidth=lw; ctx.strokeStyle=col.dark; ctx.strokeText(p[0],x,y);
     ctx.fillStyle='#FFFFFF'; ctx.fillText(p[0],x,y);
     x0+=b.l+b.r+gap;
   });
@@ -2455,7 +2458,7 @@ function loadFonts(){
   var txt=S.text+S.title+S.hook+S.outro+S.wtext+S.wtitle+S.whook+S.woutro+defaultHook()+'何個言えた？英語で？WORDS／０１２３４５６７８９'+'何問言えた？英語で言うと意味は何が入る並べかえて日本語主語動詞助動詞穴うめ0123456789/REVIEWCOMPLETEQUESTIONSENGLISHFILLINWORDORDERLet\'s go!'+Object.keys(E.TPL).map(function(k){ return E.TPL[k].name; }).join('')+'意味→英語';
   var to=new Promise(function(r){ setTimeout(r,6000); });
   var jobs=[
-    document.fonts.load('600 40px "Fredoka"',txt), document.fonts.load('700 40px "Fredoka"',txt),
+    document.fonts.load('500 40px "Fredoka"','0123456789'), document.fonts.load('600 40px "Fredoka"',txt), document.fonts.load('700 40px "Fredoka"',txt),
     document.fonts.load('800 40px "M PLUS Rounded 1c"',txt), document.fonts.load('900 40px "M PLUS Rounded 1c"',txt),
     document.fonts.load('700 40px "BIZ UDPGothic"','あ'), document.fonts.load('700 40px "Space Mono"','0123456789'), document.fonts.load('700 40px "Space Grotesk"','REWIND')
   ];
