@@ -84,6 +84,11 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
 .sw{display:flex;gap:8px}
 .sw button{width:34px;height:34px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px var(--line)}
 .sw button.on{border-color:var(--ink)}
+.sw.fixed button{width:26px;height:26px;pointer-events:none;opacity:.35}
+.sw.fixed button.on{opacity:1}
+.tpl.on{border-color:var(--tc,var(--teal));box-shadow:0 0 0 3px color-mix(in srgb,var(--tc,#14B8A6) 22%,transparent)}
+.tpl i{display:block;width:22px;height:4px;border-radius:2px;background:var(--tc,var(--teal));opacity:.55}
+.tpl.on i{opacity:1}
 .tg{position:relative;width:50px;height:30px;flex:none;border-radius:99px;background:rgba(148,163,184,.25);transition:.2s}
 .tg::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
 .tg.on{background:var(--teal)}
@@ -260,9 +265,10 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
       <div class="opt"><span>考える時間</span><div class="seg" id="segThink"></div></div>
       <div class="opt"><span>答えの表示</span><div class="seg" id="segShow"></div></div>
       <div class="opt" id="dirRow" style="display:none"><span>出し方</span><div class="seg" id="segDir"></div></div>
+      <div class="opt"><span>キャラをストーリーごとに変える<small>学年ごとに20体から自動で選びます。下で選ぶとそのキャラに固定</small></span><button class="tg" data-k="cubeAuto" aria-label="キャラを自動で選ぶ"></button></div>
       <div class="opt"><span>キャラ<small id="cubeName"></small></span></div>
       <div class="cubes" id="cubes"></div>
-      <div class="opt"><span>カラー</span><div class="sw" id="colors"></div></div>
+      <div class="opt"><span>カラー<small id="colName">型ごとに決まっています</small></span><div class="sw fixed" id="colors"></div></div>
       <div class="opt"><span>背景</span><div class="seg" id="segBg"></div></div>
       <div class="opt" id="ownRow"><span>自分の画像<small id="bgInfo">まだありません</small></span><div class="bgbtns"><button class="mini" id="bgPick">選ぶ</button><button class="mini" id="bgClear" style="display:none">外す</button></div><input type="file" id="bgFile" accept="image/*" hidden></div>
       <div class="opt"><span>BGM</span><button class="tg" data-k="bgm" aria-label="BGM"></button></div>
@@ -284,6 +290,7 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
         <span id="exportLbl">動画を書き出す</span>
       </button>
       <button class="postbtn" id="postBtn">投稿リスト<small id="postCnt"></small></button>
+      <button class="postbtn" id="thumbBtn">タイトル画面をPNGで保存<small>サムネイル用 1080×1920</small></button>
       <div class="gap"></div>
       <label class="f" for="listUrl">英文リストのページのアドレス（なくてもよい）</label>
       <input class="in" id="listUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://lifelonglearning777.github.io/rewind-list/">
@@ -319,6 +326,7 @@ textarea.in{min-height:170px;line-height:1.7;resize:vertical;font-size:15px}
         保存
       </a>
       <a class="btn dis" id="zipBtn" download>zip</a>
+      <a class="btn" id="pngBtn" download style="display:none">サムネイル</a>
       <button class="btn" id="shareBtn" style="display:none">
         <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4l4 4M6 11v8.5h12V11" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
         共有
@@ -659,13 +667,19 @@ TinySegmenter.prototype.segment = function(input) {
 <script id="engine">
 var E = (function(){
 'use strict';
-var W = 1080, H = 1920, INTRO = 2.6, OUTRO = 3.0, ENTER = 0.8, ENTER_W = 0.6;
+// 冒頭：STILL秒の動かないタイトル画面（サムネイル用）→ HOOK秒の「最初のひとこと」
+var W = 1080, H = 1920, STILL = 1.0, HOOK = 2.4, INTRO = STILL + HOOK, OUTRO = 3.0, ENTER = 0.8, ENTER_W = 0.6;
 var COL = {
   teal:  {main:'#14B8A6', light:'#5EEAD4', dark:'#0F766E'},
   cyan:  {main:'#22D3EE', light:'#A5F3FC', dark:'#0E7490'},
   blue:  {main:'#3B82F6', light:'#BFDBFE', dark:'#1D4ED8'},
-  purple:{main:'#A855F7', light:'#E9D5FF', dark:'#7E22CE'}
+  purple:{main:'#A855F7', light:'#E9D5FF', dark:'#7E22CE'},
+  orange:{main:'#F97316', light:'#FDBA74', dark:'#C2410C'},
+  pink:  {main:'#EC4899', light:'#F9A8D4', dark:'#BE185D'}
 };
+// クイズの型ごとのテーマカラー（全動画で固定。サムネイルでも型が色でわかる）
+var TPL_COL = {fill:'teal', order:'orange', jp2en:'pink', en2jp:'blue', word:'purple'};
+function colOf(cfg){ return COL[TPL_COL[cfg&&cfg.tpl]]||COL.teal; }
 var ROLE = {S:'#FACC15', V:'#FF5A5F', A:'#38BDF8'};
 var ROLE_JP = {S:'主語', V:'動詞', A:'助動詞'};
 var INK = '#F8FAFC', DIM = '#94A3B8';
@@ -1749,8 +1763,8 @@ function drawTiles(ctx,it,cx,cy,seg,t,col,a){
 function mascotPose(tl,t){
   var Lp={x:320,g:1588,s:250}, Cp={x:540,g:1572,s:340}, p, mood='idle';   // 下のチャンネル名・左右の切れにかからない大きさと位置
   if(t<INTRO||!tl.segs.length&&t<tl.outro){
-    var up=(1-eBack((t-0.12)/0.6))*760;
-    p={x:Cp.x,g:Cp.g+up,s:Cp.s}; mood=t>0.75?'wave':'idle';
+    // タイトル画面から同じ場所に立ったまま。ひとことが出たら手をふる
+    p={x:Cp.x,g:Cp.g,s:Cp.s}; mood=t>STILL+0.35?'wave':'idle';
   } else if(t>=tl.outro){
     var k=eInOut((t-tl.outro)/0.5); p={x:lerp(Lp.x,Cp.x,k),g:Cp.g,s:lerp(Lp.s,Cp.s,k)}; mood='cheer';
   } else {
@@ -1773,7 +1787,7 @@ function splitTitle(full){
   return {tag:t.slice(0,k).trim(),sub:t.slice(k+1).trim()};
 }
 function header(ctx,tl,idx,t,a){
-  var col=COL[tl.cfg.color]||COL.teal, n=tl.segs.length, cube=tl.cfg.cube;
+  var col=colOf(tl.cfg), n=tl.segs.length, cube=tl.cfg.cube;
   ctx.save(); ctx.globalAlpha=a;
   var tx=SAFE.l;
   if(typeof cube==='number'&&cubeReady(cube)){ ctx.drawImage(CUBES[cube],SAFE.l,268,92,92); tx=SAFE.l+100; }
@@ -1851,7 +1865,7 @@ function timer(ctx,seg,t,think,col,exitA){
 function isDigit(ch){ return /[0-9０-９]/.test(ch); }
 function fwDigits(s){ return String(s||'').replace(/[0-9]/g,function(d){ return String.fromCharCode(d.charCodeAt(0)+0xFEE0); }); }
 function drawIntro(ctx,tl,t){
-  var cfg=tl.cfg, col=COL[cfg.color]||COL.teal, ex=1-eInOut((t-(INTRO-0.35))/0.35);
+  var cfg=tl.cfg, col=colOf(cfg), END=HOOK-0.15, ex=1-eInOut((t-(END-0.35))/0.35);
   ctx.save(); ctx.translate(0,(1-ex)*-60); ctx.globalAlpha=ex;
   orb(ctx,540,770,620,col.main,0.16*c01(t*2));
   if(cfg.title){
@@ -1875,8 +1889,85 @@ function drawIntro(ctx,tl,t){
     ctx.fillStyle=col.light; ctx.fillText(q,0,2); ctx.restore(); }
   ctx.restore();
 }
+// ---------- タイトル画面（動画の最初の1秒・サムネイル） ----------
+// ロゴ・書体・配置は全動画で同じ。学年・番号・型はタイトル（英文集・単語セットのデータ）から自動で入る
+function titleMeta(cfg){
+  var T=splitTitle(cfg.title||''), tag=T.tag||'', m, o={badge:'',series:'',num:'',sub:T.sub||'',tpl:TPL[cfg.tpl]?TPL[cfg.tpl].name:''};
+  if((m=tag.match(/^(中[123]|活用|入試)\s*(STORY|SCENE|DRILL)\s*(\d+)$/))){ o.badge=m[1]; o.series=m[2]; o.num=m[3]; }
+  else if(cfg.tpl==='word'&&(m=tag.match(/^(\S+?)\s*(\d+)$/))){ o.badge=m[1]; o.series='WORDS'; o.num=m[2]; }
+  else o.sub=tag?tag+(T.sub?'｜'+T.sub:''):T.sub;
+  if(cfg.tpl==='word'&&cfg.wdir==='jp2en') o.dir='意味→英語';
+  return o;
+}
+function fitFont(ctx,font,text,maxW,size,min){ ctx.font=font(size); while(size>min&&ctx.measureText(text).width>maxW){ size-=2; ctx.font=font(size); } return size; }
+function logo(ctx,cx,cy){
+  // 左上のロゴ（アプリの見出しと同じ形）：ミントのキューブ＋REWIND
+  ctx.save(); ctx.font=F.head(56); ctx.textBaseline='middle'; ctx.textAlign='left';
+  var tw=ctx.measureText('REWIND').width, s=64, gap=18, x=cx-(s+gap+tw)/2, k=s/34, y=cy-s/2-4;
+  ctx.save(); ctx.translate(x,y); ctx.scale(k,k);
+  ctx.fillStyle='#14B8A6'; rr(ctx,4,7,26,24,10); ctx.fill();
+  ctx.fillStyle='#0B1222'; rr(ctx,8,11,18,11,5); ctx.fill();
+  ctx.fillStyle='#5EEAD4'; rr(ctx,12,14,3,5,1.5); ctx.fill(); rr(ctx,19,14,3,5,1.5); ctx.fill();
+  ctx.strokeStyle='#0F766E'; ctx.lineWidth=2; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(17,7); ctx.lineTo(17,2.5); ctx.stroke();
+  ctx.fillStyle='#FDE68A'; ctx.beginPath(); ctx.arc(17,2.5,2.2,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle='#F8FAFC'; ctx.fillText('REWIND',x+s+gap,cy+2);
+  ctx.restore();
+}
+function drawTitle(ctx,tl,a,dy){
+  var cfg=tl.cfg, col=colOf(cfg), M=titleMeta(cfg), L=SAFE.l, R=SAFE.r, CW=R-L;
+  ctx.save(); ctx.globalAlpha=a==null?1:a; ctx.translate(0,dy||0);
+  orb(ctx,540,760,700,col.main,0.20);
+  logo(ctx,540,306);
+  var y=396;
+  if(M.badge){
+    // 学年（左の箱）と 番号（右）
+    var bw=400, bh=322, bx=L, by=y;
+    ctx.fillStyle='#03061A'; rr(ctx,bx,by+12,bw,bh,52); ctx.fill();
+    var g=ctx.createLinearGradient(0,by,0,by+bh); g.addColorStop(0,col.light); g.addColorStop(1,col.main);
+    ctx.fillStyle=g; rr(ctx,bx,by,bw,bh,52); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.22)'; rr(ctx,bx+14,by+12,bw-28,bh*0.32,40); ctx.fill();
+    var bs=fitFont(ctx,F.jpB,M.badge,bw-56,230,96);
+    ctx.save(); ctx.font=F.jpB(bs); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+    ctx.lineWidth=bs*0.16; ctx.strokeStyle=col.dark; ctx.strokeText(M.badge,bx+bw/2,by+bh/2+8);
+    ctx.fillStyle='#FFFFFF'; ctx.fillText(M.badge,bx+bw/2,by+bh/2+8); ctx.restore();
+    var rx=bx+bw+30, rw=R-rx, rc=rx+rw/2;
+    var ss=fitFont(ctx,F.head,M.series,rw-20,104,56);
+    ctx.save(); ctx.font=F.head(ss); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle=col.light; ctx.fillText(M.series,rc,by+58); ctx.restore();
+    var ns=fitFont(ctx,F.num,M.num,rw-30,262,120);
+    text3D(ctx,M.num,rc,by+210,ns,{font:F.num,optical:true,colors:['#FFFFFF',col.light],depth:14,stroke:ns*0.14});
+    y=by+bh+50;
+  } else if(M.sub){
+    // 英文集・単語セット以外：タイトルを大きく
+    var Lt=fitJp(ctx,null,'',M.sub,CW,300,130,64,90);
+    var top=y+150-Lt.lines.length*Lt.lh/2;
+    Lt.lines.forEach(function(line,i){ text3D(ctx,line,540,top+i*Lt.lh+Lt.lh/2,Lt.size,{font:F.jpB,colors:['#FFFFFF',col.light]}); });
+    y+=346; M.sub='';
+  }
+  // 型の帯（型ごとの色）
+  var th=212, tyy=y;
+  ctx.fillStyle='#03061A'; rr(ctx,L,tyy+10,CW,th,60); ctx.fill();
+  var tg=ctx.createLinearGradient(L,0,R,0); tg.addColorStop(0,hexA(col.dark,0.95)); tg.addColorStop(1,hexA(col.main,0.95));
+  ctx.fillStyle=tg; rr(ctx,L,tyy,CW,th,60); ctx.fill();
+  ctx.lineWidth=6; ctx.strokeStyle=hexA(col.light,0.9); rr(ctx,L+3,tyy+3,CW-6,th-6,57); ctx.stroke();
+  var tn=M.tpl||'REVIEW', tz=fitFont(ctx,F.jpB,tn,CW-110,152,84);
+  text3D(ctx,tn,540,tyy+th/2+(M.dir?-26:4),tz,{font:F.jpB,colors:['#FFFFFF','#FFFFFF'],depth:10,stroke:tz*0.16,shine:false});
+  if(M.dir){ ctx.save(); ctx.font=F.jp(46); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#FFFFFF'; ctx.fillText(M.dir,540,tyy+th-36); ctx.restore(); }
+  y=tyy+th+36;
+  // お話の題名（2行まで）
+  if(M.sub){
+    // 1行で入るなら1行（66〜46px）、だめなら2行（50〜36px）。y1150より下には出さない
+    var Ls=null; for(var z=66;z>=46;z-=2){ ctx.font=F.jp(z); if(ctx.measureText(M.sub).width<=CW){ Ls={size:z,lines:[M.sub]}; break; } }
+    if(!Ls) Ls=fitJp(ctx,null,'',M.sub,CW,2*50*1.3,50,36);
+    var lines=Ls.lines.slice(0,2), lh=Ls.size*1.3;
+    ctx.save(); ctx.font=F.jp(Ls.size); ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+    lines.forEach(function(line,i){ var yy=y+lh/2+i*lh; ctx.lineWidth=Ls.size*0.22; ctx.strokeStyle='#03061A'; ctx.strokeText(line,540,yy,CW); ctx.fillStyle=INK; ctx.fillText(line,540,yy,CW); });
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function drawOutro(ctx,tl,u){
-  var cfg=tl.cfg, col=COL[cfg.color]||COL.teal, n=tl.segs.length;
+  var cfg=tl.cfg, col=colOf(cfg), n=tl.segs.length;
   orb(ctx,540,660,640,col.main,0.16*c01(u*2));
   confetti(ctx,540,900,u-0.35,7,70,col);   // 紙ふぶきは文字のうしろに
   var text=fwDigits(cfg.outro||'何問言えた？'), L=fitJp(ctx,null,'',text,880,340,140,64,96);
@@ -1934,7 +2025,7 @@ function cardGlow(col){
   GLOW[col.main]=c; return c;
 }
 function drawItem(ctx,tl,seg,t){
-  var cfg=tl.cfg, it=seg.it, col=COL[cfg.color]||COL.teal, tpl=cfg.tpl, idx=it.i, last=idx===tl.segs.length-1;
+  var cfg=tl.cfg, it=seg.it, col=colOf(cfg), tpl=cfg.tpl, idx=it.i, last=idx===tl.segs.length-1;
   var cardIn=idx===0?eBack((t-seg.t0)/0.45):1, cardOut=last?1-eInOut((t-(seg.t1-0.3))/0.3):1;
   var cIn=eOut((t-seg.t0-0.6)/0.3), cOut=1-eInOut((t-(seg.t1-0.28))/0.28), ca=Math.min(cIn,cOut), cdy=(1-cIn)*40-(1-cOut)*40;
   var revealed=t>=seg.tr, rv=t-seg.tr;
@@ -2079,7 +2170,7 @@ function wordBack(ctx,tl,it,col,t,rv){
   }
 }
 function drawWordItem(ctx,tl,seg,t){
-  var cfg=tl.cfg, it=seg.it, col=COL[cfg.color]||COL.teal, idx=it.i, n=tl.segs.length, last=idx===n-1;
+  var cfg=tl.cfg, it=seg.it, col=colOf(cfg), idx=it.i, n=tl.segs.length, last=idx===n-1;
   var hdrOut=last?1-eInOut((t-(seg.t1-0.3))/0.3):1;
   header(ctx,tl,idx,t,eOut((t-tl.segs[0].t0)/0.4)*hdrOut);
   ctx.save(); ctx.translate(540,CARD_Y); ctx.scale(CARD_K,CARD_K); ctx.translate(-540,-WC.cy);
@@ -2105,21 +2196,24 @@ function drawWordItem(ctx,tl,seg,t){
   timer(ctx,seg,t,seg.think||cfg.think,col,1-out);
 }
 function render(ctx,tl,t){
-  var cfg=tl.cfg, col=COL[cfg.color]||COL.teal;
+  var cfg=tl.cfg, col=colOf(cfg);
   ctx.save();
-  drawBg(ctx,t,col);
+  // 最初の STILL 秒は背景もキャラも止める（サムネイルに選びやすい静止画面）
+  var bt=t<STILL?0:t-STILL;
+  drawBg(ctx,bt,col);
   var seg=null;
-  if(t<INTRO) drawIntro(ctx,tl,t);
+  if(t<STILL) drawTitle(ctx,tl,1,0);
+  else if(t<INTRO){ var u=t-STILL; if(u<0.3) drawTitle(ctx,tl,1-eInOut(u/0.3),-40*eInOut(u/0.3)); drawIntro(ctx,tl,u-0.15); }
   else if(t>=tl.outro) drawOutro(ctx,tl,t-tl.outro);
   else { seg=findSeg(tl,t); if(seg){ if(cfg.tpl==='word') drawWordItem(ctx,tl,seg,t); else drawItem(ctx,tl,seg,t); } }
   var m=mascotPose(tl,t);
-  drawMascot(ctx,m.x,m.g,m.s,m.mood,t,col,cfg.cube,0);
+  drawMascot(ctx,m.x,m.g,m.s,m.mood,bt,col,cfg.cube,0);
   // 吹き出しは使わない（考え中は「？」、残り1秒は「！」をキャラの右上に出す）
   if(t>=INTRO&&seg&&t>=seg.tr) praise(ctx,seg,t,col);
   ctx.restore();
 }
 
-return {setEnFont:setEnFont,parseWord:parseWord,fitJp:fitJp,fitEn:fitEn,fitChunks:fitChunks,parseImi:parseImi,thinkFor:thinkFor,parseEn:parseEn,jpClean:jpClean,setUI:setUI,setBgImage:setBgImage,setCanvasFactory:setCanvasFactory,setCubes:setCubes,cubeReady:cubeReady,W:W,H:H,INTRO:INTRO,OUTRO:OUTRO,COL:COL,TPL:TPL,build:build,render:render,drawMascot:drawMascot,parseLine:parseLine};
+return {setEnFont:setEnFont,parseWord:parseWord,fitJp:fitJp,fitEn:fitEn,fitChunks:fitChunks,parseImi:parseImi,thinkFor:thinkFor,parseEn:parseEn,jpClean:jpClean,setUI:setUI,setBgImage:setBgImage,setCanvasFactory:setCanvasFactory,setCubes:setCubes,cubeReady:cubeReady,W:W,H:H,STILL:STILL,INTRO:INTRO,TPL_COL:TPL_COL,titleMeta:titleMeta,OUTRO:OUTRO,COL:COL,TPL:TPL,build:build,render:render,drawMascot:drawMascot,parseLine:parseLine};
 })();
 </script>
 
@@ -2135,7 +2229,7 @@ var SAMPLE=[
   '{We} [visited] Obihiro last summer. | 私たちはこの前の夏、帯広を訪れました。 | {わたしたちは} / [訪れました] / 帯広を / この前の夏',
   '{This book} [is] _interesting_ to me. | この本は私にとっておもしろいです。'
 ].join('\n');
-var S={tpl:'jp2en',title:'',text:SAMPLE,hook:'',outro:'',think:3,show:3,wtitle:'',wtext:'',whook:'',woutro:'',wthink:2,wshow:2,wdir:'en2jp',widx:null,enf:'roundI',enfOk:0,color:'teal',cube:28,bg:'space',pg:'中1',pn:5,bgm:true,se:true,mic:false,tts:false,res:1080,batch:1,flow:'daily',order:['fill','order','jp2en'],pidx:null,lvl:true,listUrl:'https://lifelonglearning777.github.io/rewind-list/'};
+var S={tpl:'jp2en',title:'',text:SAMPLE,hook:'',outro:'',think:3,show:3,wtitle:'',wtext:'',whook:'',woutro:'',wthink:2,wshow:2,wdir:'en2jp',widx:null,enf:'roundI',enfOk:0,color:'teal',cube:28,bg:'space',pg:'中1',pn:5,bgm:true,se:true,mic:false,tts:false,res:1080,batch:1,cubeAuto:true,flow:'daily',order:['fill','order','jp2en'],pidx:null,lvl:true,listUrl:'https://lifelonglearning777.github.io/rewind-list/'};
 try{ var saved=JSON.parse(localStorage.getItem(KEY)||'null'); if(saved) for(var k in S) if(k in saved) S[k]=saved[k]; }catch(e){}
 if(!S.listUrl) S.listUrl='https://lifelonglearning777.github.io/rewind-list/';
 if(typeof S.cube!=='number'||!(S.cube>=0&&S.cube<QUBE_IMGS.length)) S.cube=28;
@@ -2173,7 +2267,7 @@ var ICONS={
 var tplWrap=$('tpls');
 Object.keys(E.TPL).forEach(function(k){
   var b=document.createElement('button'); b.className='tpl'; b.dataset.k=k;
-  b.innerHTML=ICONS[k]+'<b>'+E.TPL[k].name+'</b>';
+  b.innerHTML=ICONS[k]+'<b>'+E.TPL[k].name+'</b><i></i>'; b.style.setProperty('--tc',E.COL[E.TPL_COL[k]].main);
   b.onclick=function(){ S.tpl=k; changed(true); };
   tplWrap.appendChild(b);
 });
@@ -2208,7 +2302,7 @@ var CUBE_EL=QUBE_IMGS.map(function(q,i){
   var im=new Image(); im.decoding='async'; im._top=q[2]; im.onload=function(){ if(tl&&!playing) draw(curT); }; im.src=q[1];
   var b=document.createElement('button'); b.setAttribute('aria-label',q[0]); b.title=q[0];
   var th=document.createElement('img'); th.src=q[1]; th.alt=q[0]; b.appendChild(th);
-  b.onclick=function(){ S.cube=i; changed(true); }; cubeWrap.appendChild(b);
+  b.onclick=function(){ var was=S.cubeAuto!==false&&autoCube()!=null; S.cube=i; S.cubeAuto=false; changed(true); if(was) toast('キャラを '+q[0]+' に固定しました。自動にもどすには「ストーリーごとに変える」をオン'); }; cubeWrap.appendChild(b);
   return im;
 });
 E.setCubes(CUBE_EL);
@@ -2217,16 +2311,18 @@ E.setUI(UI_EL);
 E.setCanvasFactory(function(w,h){ var c=document.createElement('canvas'); c.width=w; c.height=h; return c; });
 function imagesReady(){ return Promise.all(CUBE_EL.concat(Object.keys(UI_EL).map(function(k){ return UI_EL[k]; })).map(function(im){ return im.decode?im.decode().catch(function(){}):Promise.resolve(); })); }
 function drawChars(){
-  Array.prototype.forEach.call(cubeWrap.children,function(b,i){ b.classList.toggle('on',i===S.cube); });
-  $('cubeName').textContent=QUBE_IMGS[S.cube]?QUBE_IMGS[S.cube][0]:'';
+  var cc=curCube(), au=autoCube()!=null;
+  Array.prototype.forEach.call(cubeWrap.children,function(b,i){ b.classList.toggle('on',i===cc); });
+  $('cubeName').textContent=(QUBE_IMGS[cc]?QUBE_IMGS[cc][0]:'')+(au?'（自動）':'');
 }
 var colWrap=$('colors');
-Object.keys(E.COL).forEach(function(k){
-  var b=document.createElement('button'); b.style.background=E.COL[k].main; b.dataset.v=k; b.setAttribute('aria-label',k);
-  b.onclick=function(){ S.color=k; changed(true); }; colWrap.appendChild(b);
+// カラーは型ごとに固定（穴うめ・並べかえ・瞬間英作文・意味クイズ・単語フラッシュ）。ここは表示だけ
+['fill','order','jp2en','en2jp','word'].forEach(function(k){
+  var b=document.createElement('button'); b.style.background=E.COL[E.TPL_COL[k]].main; b.dataset.v=k; b.setAttribute('aria-label',E.TPL[k].name); b.tabIndex=-1;
+  colWrap.appendChild(b);
 });
 Array.prototype.forEach.call(document.querySelectorAll('.tg'),function(b){
-  b.onclick=function(){ S[b.dataset.k]=!S[b.dataset.k]; if(b.dataset.k==='tts'&&!S.tts&&window.speechSynthesis) speechSynthesis.cancel(); changed(false); };
+  b.onclick=function(){ S[b.dataset.k]=!S[b.dataset.k]; if(b.dataset.k==='tts'&&!S.tts&&window.speechSynthesis) speechSynthesis.cancel(); changed(b.dataset.k==='cubeAuto'); };
 });
 
 // ---------- inputs ----------
@@ -2264,15 +2360,16 @@ function syncUI(){
     if(p[0]==='segBatch') paintBatch();
     Array.prototype.forEach.call($(p[0]).children,function(b){ b.classList.toggle('on',String(S[p[1]])===b.dataset.v); });
   });
-  Array.prototype.forEach.call(colWrap.children,function(b){ b.classList.toggle('on',b.dataset.v===S.color); });
+  Array.prototype.forEach.call(colWrap.children,function(b){ b.classList.toggle('on',b.dataset.v===S.tpl); });
+  $('colName').textContent=E.TPL[S.tpl].name+'の色（型ごとに決まっています）';
   Array.prototype.forEach.call(document.querySelectorAll('.tg'),function(b){ b.classList.toggle('on',!!S[b.dataset.k]); });
   $('hook').placeholder=defaultHook(); $('outro').placeholder=defaultOutro();
   drawChars();
 }
 function cfg(){
-  if(ISW()) return {tpl:'word',title:S.wtitle.trim(),text:S.wtext,hook:S.whook.trim()||defaultHook(),outro:S.woutro.trim()||defaultOutro(),think:S.wthink,show:S.wshow,color:S.color,cube:S.cube,wdir:S.wdir};
+  if(ISW()) return {tpl:'word',title:S.wtitle.trim(),text:S.wtext,hook:S.whook.trim()||defaultHook(),outro:S.woutro.trim()||defaultOutro(),think:S.wthink,show:S.wshow,color:S.color,cube:curCube(),wdir:S.wdir};
   var ps=S.pidx!=null&&PRESETS[S.pidx]&&S.title.trim()===setTitle(PRESETS[S.pidx])?PRESETS[S.pidx]:null;
-  return {tpl:S.tpl,title:S.title.trim(),text:S.text,hook:S.hook.trim()||defaultHook(),outro:S.outro.trim(),think:S.think,show:S.show,color:S.color,cube:S.cube,focus:ps&&ps.g==='入試'?ps.u:''};
+  return {tpl:S.tpl,title:S.title.trim(),text:S.text,hook:S.hook.trim()||defaultHook(),outro:S.outro.trim(),think:S.think,show:S.show,color:S.color,cube:curCube(),focus:ps&&ps.g==='入試'?ps.u:''};
 }
 function fmt(t){ t=Math.max(0,t); var m=Math.floor(t/60), s=Math.floor(t%60); return m+':'+(s<10?'0':'')+s; }
 function changed(rebuildNow){
@@ -2561,6 +2658,12 @@ function cleanupRec(){
   AU.dest=null;
   setCanvasSize(720); if(tl) draw(0); curT=0; $('seek').value=0; $('tNow').textContent=fmt(0);
 }
+// ---------- タイトル画面のPNG（サムネイル） ----------
+function thumbBlob(){
+  return Promise.all([loadFonts(),imagesReady()]).then(function(){ return new Promise(function(res){
+    try{ var c=document.createElement('canvas'); c.width=E.W; c.height=E.H; var x=c.getContext('2d'); E.render(x,tl,E.STILL*0.5);
+      if(c.toBlob) c.toBlob(function(b){ res(b||null); },'image/png'); else res(null); }catch(e){ res(null); } }); });
+}
 function fileBase(){ return (curTitle().replace(/[\u200b\u200c]/g,'').trim()||'review').replace(/[\\\/:*?"<>|｜\s]+/g,'_').slice(0,30); }
 function onRecStop(){
   var type=(rec&&rec.mimeType)||(chunks[0]&&chunks[0].type)||'video/webm';
@@ -2571,9 +2674,11 @@ function onRecStop(){
   var blob=new Blob(chunks,{type:type.split(';')[0]}); chunks=[];
   var ext=/mp4/.test(type)?'mp4':'webm';
   var d=new Date(), stamp=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes());
-  var post=recordPost(yt), name=post?post.file+'.'+ext:'rewind_'+fileBase()+'_'+stamp+'.'+ext;
-  if(done) done({blob:blob,type:type,ext:ext,name:name,res:res,total:total,yt:yt,post:post,title:curTitle().replace(/[\u200b\u200c]/g,'')});
+  var post=recordPost(yt), name=post?post.file+'.'+ext:'rewind_'+fileBase()+'_'+stamp+'.'+ext, title=curTitle().replace(/[\u200b\u200c]/g,'');
+  // 同じタイトル画面をPNGでも作る（動画と同じ名前で .png）
+  thumbBlob().then(function(png){ if(done) done({blob:blob,type:type,ext:ext,name:name,res:res,total:total,yt:yt,post:post,title:title,thumb:png,thumbName:name.replace(/\.[^.]+$/,'')+'.png'}); });
 }
+var pngUrl=null;
 function showResult(r){
   if(lastUrl) URL.revokeObjectURL(lastUrl);
   lastUrl=URL.createObjectURL(r.blob); lastBlob=r.blob;
@@ -2585,7 +2690,9 @@ function showResult(r){
   $('shareBtn').onclick=function(){ navigator.share({files:[file],title:r.name}).catch(function(){}); };
   if(r.post) $('resMeta').textContent='#'+pad3(r.post.no)+' · '+$('resMeta').textContent;
   ytFields($('ytBox'),r.yt);
-  prepZip($('zipBtn'),[r],(r.post?r.post.file:fileBase())+'.zip','zip（動画＋文）');
+  prepZip($('zipBtn'),[r],(r.post?r.post.file:fileBase())+'.zip',r.thumb?'zip（動画＋文＋画像）':'zip（動画＋文）');
+  if(pngUrl) URL.revokeObjectURL(pngUrl); pngUrl=null;
+  if(r.thumb){ pngUrl=URL.createObjectURL(r.thumb); $('pngBtn').href=pngUrl; $('pngBtn').download=r.thumbName; $('pngBtn').style.display=''; } else $('pngBtn').style.display='none';
   $('resOv').classList.add('show');
 }
 function pad(n){ return (n<10?'0':'')+n; }
@@ -2623,7 +2730,7 @@ var batchResults=[];
 function runBatch(){
   var daily=isDaily(), steps=daily?dailyQueue(S.batch):nextSets(S.batch).map(function(i){ return {i:i}; });
   if(!steps.length){ toast(ISW()?'続けて作るには、先に単語セットを選んでください':'続けて作るには、先に英文集からセットを選んでください',4500); return; }
-  batchResults.forEach(function(r){ if(r.url) URL.revokeObjectURL(r.url); }); batchResults=[];
+  batchResults.forEach(function(r){ if(r.url) URL.revokeObjectURL(r.url); if(r.turl) URL.revokeObjectURL(r.turl); }); batchResults=[];
   keepAwake(true);
   var k=0;
   (function step(){
@@ -2644,7 +2751,7 @@ function runBatch(){
 function showBatch(stopped){
   var list=$('batList'); list.innerHTML='';
   $('batHead').textContent=batchResults.length+'本できました';
-  $('batNote').textContent=(stopped?'途中でやめたので、できた分だけ並んでいます。':'')+'zipには動画と、YouTubeに貼る文（1本ごとのtxtと一覧）が入ります。iPhone・iPadはzipが「ファイル」に入ります。YouTubeアプリで動画を選ぶには「動画をまとめて共有」→「ビデオを保存」で写真にも入れてください。';
+  $('batNote').textContent=(stopped?'途中でやめたので、できた分だけ並んでいます。':'')+'zipには動画と、サムネイル用のタイトル画面（png）と、YouTubeに貼る文（1本ごとのtxtと一覧）が入ります。iPhone・iPadはzipが「ファイル」に入ります。YouTubeアプリで動画を選ぶには「動画をまとめて共有」→「ビデオを保存」で写真にも入れてください。';
   var nums=batchResults.filter(function(r){ return r.post; }).map(function(r){ return r.post.no; });
   var zname='rewind_'+(nums.length?pad3(Math.min.apply(null,nums))+(nums.length>1?'-'+pad3(Math.max.apply(null,nums)):''):fileBase())+'.zip';
   prepZip($('batZip'),batchResults,zname,'zipで保存（動画'+batchResults.length+'本＋貼り付ける文）');
@@ -2656,6 +2763,7 @@ function showBatch(stopped){
     var sm=document.createElement('small'); sm.className='sub'; sm.textContent=fmt(r.total)+' · '+(r.blob.size/1048576).toFixed(1)+'MB'; sp.appendChild(sm);
     var a=document.createElement('a'); a.href=r.url; a.download=r.name; a.textContent='保存';
     row.appendChild(sp); row.appendChild(a);
+    if(r.thumb){ if(!r.turl) r.turl=URL.createObjectURL(r.thumb); var ta=document.createElement('a'); ta.href=r.turl; ta.download=r.thumbName; ta.textContent='画像'; row.appendChild(ta); }
     var det=document.createElement('details'); var su=document.createElement('summary'); su.textContent='YouTube用のテキスト'; var yb=document.createElement('div'); yb.className='yt';
     det.appendChild(su); det.appendChild(yb); ytFields(yb,r.yt);
     it.appendChild(row); it.appendChild(det); list.appendChild(it);
@@ -2667,6 +2775,14 @@ function showBatch(stopped){
   $('batSaveAll').onclick=function(){ batchResults.forEach(function(r,i){ setTimeout(function(){ var a=document.createElement('a'); a.href=r.url; a.download=r.name; document.body.appendChild(a); a.click(); document.body.removeChild(a); },i*900); }); };
   $('batOv').classList.add('show');
 }
+$('thumbBtn').onclick=function(){
+  if(!tl) return;
+  var c=curPost(), e=null; POSTS.forEach(function(p){ if(p.key===c.key) e=p; });
+  var name=(e&&e.file?e.file:'rewind_'+safeName(c.head)+'_'+safeName(c.tpl))+'.png';
+  thumbBlob().then(function(b){ if(!b){ toast('画像を作れませんでした'); return; }
+    var u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(u); },60000); toast('タイトル画面を保存しました（'+name+'）'); });
+};
 $('batClose').onclick=function(){ $('batOv').classList.remove('show'); };
 
 $('exportBtn').onclick=function(){
@@ -2833,6 +2949,7 @@ function makeZip(files){
 function zipFiles(results){
   var files=[], posts=[];
   results.forEach(function(r){ var base=r.name.replace(/\.[^.]+$/,''); files.push({name:r.name,data:r.blob});
+    if(r.thumb) files.push({name:base+'.png',data:r.thumb});
     if(r.post){ files.push({name:base+'.txt',data:postTxt(r.post)}); posts.push(r.post); } });
   if(posts.length) files.unshift({name:'000_一覧.txt',data:postsTxt(posts,'REWIND 書き出した動画')});
   return files;
@@ -2858,6 +2975,34 @@ function miniSeg(id,vals,key,after){
 var SERIES={'中1':'STORY','中2':'STORY','中3':'STORY','活用':'SCENE','入試':'DRILL'};
 (function(){ var cnt={}; PRESETS.forEach(function(p){ cnt[p.g]=(cnt[p.g]||0)+1; p.code=(SERIES[p.g]||'SET')+' '+(cnt[p.g]<10?'0':'')+cnt[p.g]; }); })();
 function setTitle(set){ return set.g+' '+set.code+'｜'+set.t; }
+// ---------- キャラの振り分け（ストーリーごとに変える） ----------
+// 学年ごとに20体ずつ。セットの番号の順に、この並びのキャラを1体ずつ使う（21番目からまた先頭にもどる）。
+// となりのセットが同じ色・同じ形にならないように並べてある。名前を入れかえる・並びをかえるだけで変えられる（名前は「キャラ」の一覧と同じ）。
+//  中1：たべもの・しぜん（芽が出るスプラウトから）／中2：どうぶつ・スポーツ／中3：うちゅう・しごと（進路と未来）
+var CUBE_PLAN={
+  '中1':['スプラウト','オニギリ','オレンジ','アクア','チョコ','アップル','アイス','ブレッド','モス','プリン','レイン','キノコ','ハニー','クレイ','ライム','シュガー','メイプル','ストーン','チョコバー','サンド'],
+  '中2':['ネコ','サッカー','ハート','ペンギン','テニス','ウサギ','デニム','りくじょう','パンダ','ジェリー','キツネ','やきゅう','すいえい','イヌ','パール','バスケ','ジーンズ','ニャンコ','ダイス','アイボリー'],
+  '中3':['うちゅうひこうし','デビル','ぎんが','ほし','ミント','コック','ムーン','サンダー','わくせい','しょうぼうし','シャドウ','オリガミ','すいせい','せんせい','グリッチ','つき','パイロット','プレーン','ロケット','おいしゃさん']
+};
+// 活用（SCENE）はその表現の学年の組、入試（DRILL）は中3の組、単語フラッシュは中1の組を使う。数字は並びの何番目（0から）から使い始めるか
+var CUBE_START={STORY:0,SCENE:10,DRILL:18,WORDS:5};
+var CUBE_BY_NAME={}; QUBE_IMGS.forEach(function(q,i){ CUBE_BY_NAME[q[0]]=i; });
+function planList(g){ return (CUBE_PLAN[g]||[]).map(function(n){ return CUBE_BY_NAME[n]; }).filter(function(i){ return i!=null; }); }
+function cubeGroup(set){ if(set.g==='入試') return '中3'; if(set.g==='活用') return setGrade(set)||'中2'; return set.g; }
+var SET_CUBES=null;
+function setCube(i){
+  if(!SET_CUBES){ var cnt={}; SET_CUBES=PRESETS.map(function(p){ var grp=cubeGroup(p), ser=SERIES[p.g]||'STORY', key=ser+':'+grp, L=planList(grp);
+    cnt[key]=cnt[key]==null?0:cnt[key]+1; return L.length?L[((CUBE_START[ser]||0)+cnt[key])%L.length]:28; }); }
+  return SET_CUBES[i];
+}
+function wordCube(i){ var L=planList('中1'); return L.length?L[(CUBE_START.WORDS+i)%L.length]:28; }
+// いまのセットに決まっているキャラ（自動がオフ・自作の英文なら null）
+function autoCube(){
+  if(S.cubeAuto===false) return null;
+  if(ISW()) return S.widx!=null&&WORDS[S.widx]&&S.wtitle===wordTitle(WORDS[S.widx])?wordCube(S.widx):null;
+  return S.pidx!=null&&PRESETS[S.pidx]&&S.title.trim()===setTitle(PRESETS[S.pidx])?setCube(S.pidx):null;
+}
+function curCube(){ var a=autoCube(); return a==null?S.cube:a; }
 (function(){ var m=(S.title||'').match(/^(\S+) [^｜]*｜(.+)$/); if(!m) return;
   for(var i=0;i<PRESETS.length;i++){ var p=PRESETS[i]; if(p.g===m[1]&&p.t===m[2]){ if(S.title!==setTitle(p)){ S.title=setTitle(p); if(!ISW()) $('title').value=S.title; save(); } break; } } })();
 // ---------- 学年に合う文だけを使う ----------
